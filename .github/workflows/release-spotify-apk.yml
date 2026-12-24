@@ -3,6 +3,9 @@ name: Release Spotify UI APK
 on:
   push:
     branches: [spotify-ui]
+    paths-ignore:
+      - 'iosApp/**'
+      - '.github/workflows/release-ios-ipa.yml'
   workflow_dispatch:
 
 permissions:
