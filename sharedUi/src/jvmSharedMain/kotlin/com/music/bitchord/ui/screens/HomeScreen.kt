@@ -207,11 +207,27 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
+    val isDark = MaterialTheme.colorScheme.background.red < 0.5f
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(280.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to com.music.bitchord.ui.theme.SpotifyPalette.GreenWash.copy(alpha = 0.55f),
+                            0.55f to com.music.bitchord.ui.theme.SpotifyPalette.GreenWash.copy(alpha = 0.14f),
+                            1f to Color.Transparent,
+                        ),
+                    ),
+            )
+        }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
             state = listState,
@@ -232,8 +248,6 @@ fun HomeScreen(
             }
             if (!signedIn && onSignIn != null) {
                 item {
-                    // Read in this item, so a scroll starting or ending
-                    // recomposes the banner alone.
                     SignInBanner(
                         onSignIn = onSignIn,
                         modifier = Modifier.padding(bottom = 8.dp),
@@ -246,8 +260,21 @@ fun HomeScreen(
                     HomeChipRow(chips, selectedChip, onChipSelect)
                 }
             }
-            // Speed dial leads Home once the feed lands (see
-            // [withSpeedDialLeading]), so its grid holds that place meanwhile.
+            // Iconic Spotify 2-column quick-pick grid at the head of Home.
+            if (state is UiState.Success && !chipFeed) {
+                val quickPickShelf = state.data.firstOrNull { it.items.isNotEmpty() }
+                if (quickPickShelf != null && quickPickShelf.items.size >= 4) {
+                    item(key = "spotify-quick-picks") {
+                        SpotifyQuickPickGrid(
+                            items = quickPickShelf.items.take(8),
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onItemClick = { item -> onItemClick(item, quickPickShelf.title) },
+                            onItemLongPress = onItemLongPress,
+                        )
+                    }
+                }
+            }
             if (state is UiState.Loading && speedDialOn && !chipFeed) {
                 speedDialSkeleton()
             }
@@ -312,19 +339,12 @@ fun HomeScreen(
             }
         }
     }
-
+    }
     }
     }
 
     if (onLoadMore != null && state is UiState.Success) {
         val loadMore by rememberUpdatedState(onLoadMore)
-        // Re-checked on every layout change, rather than on the rising edge of
-        // "the tail is in view". A page that appends only a shelf or two leaves
-        // the list still near its end, so an edge-triggered effect would never
-        // fire a second time: the feed dead-ended at the bottom with no
-        // skeleton and no request in flight to explain it. Restarting on
-        // [loadingMore] re-checks the moment a page settles, so the next one is
-        // asked for while the tail is still on screen to show it loading.
         LaunchedEffect(listState, loadingMore) {
             snapshotFlow {
                 val layout = listState.layoutInfo
@@ -337,9 +357,88 @@ fun HomeScreen(
 }
 
 /**
- * Home's chips, as YouTube Music draws them: separate rounded rectangles in a
- * faint fill that scroll sideways, the selected one solid. There is no "All":
- * tapping the selected chip again clears it, back to the whole feed.
+ * Iconic Spotify 2-column quick-pick grid at the top of Home: compact 56dp tiles
+ * with edge-to-edge square cover art on the left and a bold 2-line label on the right.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SpotifyQuickPickGrid(
+    items: List<ShelfItem>,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    val isCurrentItem = items.playingItemMatcher(currentSong)
+    val rows = remember(items) { items.chunked(2) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        rows.forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { item ->
+                    val current = isCurrentItem(item)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .clip(com.music.bitchord.ui.theme.SpotifyPalette.TileShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .longPressMenuClickable(
+                                onClick = { onItemClick(item) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                            )
+                            .contextClick(onItemLongPress?.let { { it(item) } }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(56.dp)) {
+                            AsyncImage(
+                                model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(com.music.bitchord.ui.theme.SpotifyPalette.SurfaceHover),
+                            )
+                            if (current && isPlaying) {
+                                SearchPlayingBars(Modifier.align(Alignment.Center))
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 12.5.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.W700,
+                            ),
+                            color = if (current) com.music.bitchord.ui.theme.SpotifyPalette.Green else MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                        )
+                    }
+                }
+                if (pair.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Spotify-style Home filter pills: "All" plus the feed's category chips,
+ * with solid Spotify Green (#1DB954) and black bold label on the active pill.
  */
 @Composable
 private fun HomeChipRow(
@@ -353,6 +452,18 @@ private fun HomeChipRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
+        item(key = "chip:all") {
+            HomeChipItem(
+                title = "All",
+                selected = selected == null,
+                onClick = {
+                    if (HapticsSettings.enabled) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onSelect(null)
+                },
+            )
+        }
         items(chips) { chip ->
             HomeChipItem(
                 title = chip.title,
@@ -370,30 +481,36 @@ private fun HomeChipRow(
 
 @Composable
 private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    val fill by animateColorAsState(if (selected) ink else ink.copy(alpha = CHIP_FILL_ALPHA), label = "chipFill")
-    val label by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else ink, label = "chipLabel")
+    val fill by animateColorAsState(
+        targetValue = if (selected) com.music.bitchord.ui.theme.SpotifyPalette.Green else MaterialTheme.colorScheme.surfaceVariant,
+        label = "chipFill",
+    )
+    val label by animateColorAsState(
+        targetValue = if (selected) Color.Black else MaterialTheme.colorScheme.onBackground,
+        label = "chipLabel",
+    )
     Box(
         modifier = Modifier
             .clip(ChipShape)
             .background(fill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.W700 else androidx.compose.ui.text.font.FontWeight.W500,
+            ),
             color = label,
             maxLines = 1,
         )
     }
 }
 
-private val ChipShape = RoundedCornerShape(8.dp)
+private val ChipShape = CircleShape
 private val CHIP_SPACING = 8.dp
-/** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
-private const val CHIP_FILL_ALPHA = 0.1f
 
 /**
  * Home's rows in the listener's order.
@@ -632,8 +749,8 @@ fun CompactTrackRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(7.dp))
-                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(4.dp))
+                    .thumbnailBorder(RoundedCornerShape(4.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
@@ -675,35 +792,36 @@ private fun HomeTitle(
     replayYear: ReplayYearBadge? = null,
     modifier: Modifier = Modifier,
 ) {
-    val style = MaterialTheme.typography.displayLarge
-    val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
-        Row(
-            modifier = Modifier.padding(bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .height(logoHeight)
-                    .aspectRatio(LOGO_ASPECT),
-            )
-            if (replayYear != null) {
-                Spacer(Modifier.width(14.dp))
-                ReplayYearButton(replayYear, height = logoHeight * 0.68f)
-            }
+    val greeting = remember {
+        when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            in 17..21 -> "Good evening"
+            else -> "Listen now"
         }
-        // "Listen now" is hidden for now; the wordmark above stays.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = greeting,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = 24.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+                letterSpacing = (-0.4).sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (replayYear != null) {
+            Spacer(Modifier.width(12.dp))
+            ReplayYearButton(replayYear, height = 24.dp)
+        }
     }
 }
 
@@ -713,10 +831,15 @@ private const val LOGO_TO_FONT = 0.9f
 /** ic_logo's viewport, 730 x 484. */
 private const val LOGO_ASPECT = 730f / 484f
 
-/** Home's section headings, big and bold as on Apple Music's Home. */
+/** Bold Spotify-style section headings. */
 @Composable
 private fun largeSectionTitleStyle(): TextStyle =
-    MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp)
+    MaterialTheme.typography.titleLarge.copy(
+        fontSize = 22.sp,
+        lineHeight = 26.sp,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+        letterSpacing = (-0.3).sp,
+    )
 
 /**
  * Whether Home's section headings show the feed's subtitle line under them.
@@ -1052,8 +1175,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(4.dp))
+                .thumbnailBorder(RoundedCornerShape(4.dp))
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1112,7 +1235,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1164,7 +1287,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
@@ -1206,7 +1329,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(4.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
@@ -1248,8 +1371,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(4.dp))
+                        .thumbnailBorder(RoundedCornerShape(4.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

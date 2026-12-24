@@ -611,7 +611,7 @@ private fun BitChordApp(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
-        if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
+        if (selectedTab == TAB_EXPLORE || selectedTab == TAB_SEARCH) viewModel.onExploreShown()
     }
     /**
      * Whether the player's sheet is up. The player is always a full-screen
@@ -3935,6 +3935,51 @@ private fun BitChordApp(
                                             },
                                         )
                                     },
+                                    browseCategories = when (val exp = exploreState) {
+                                        is UiState.Success -> {
+                                            val cats = exp.data.flatMap { it.items }.distinctBy { it.browseId to it.params }
+                                            if (cats.isEmpty()) null else ({
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = com.music.bitchord.ui.components.PAGE_GUTTER, vertical = 14.dp),
+                                                ) {
+                                                    Text(
+                                                        text = "Browse all",
+                                                        style = MaterialTheme.typography.titleLarge.copy(
+                                                            fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onBackground,
+                                                        modifier = Modifier.padding(bottom = 12.dp),
+                                                    )
+                                                    cats.chunked(2).forEach { pair ->
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(bottom = 10.dp),
+                                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                        ) {
+                                                            pair.forEach { category ->
+                                                                com.music.bitchord.ui.screens.MoodGenreSleeve(
+                                                                    item = category,
+                                                                    modifier = Modifier
+                                                                        .weight(1f)
+                                                                        .height(102.dp)
+                                                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                                                                        .clickable {
+                                                                            selectedTab = TAB_EXPLORE
+                                                                            viewModel.openMoodGenre(category)
+                                                                        },
+                                                                )
+                                                            }
+                                                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                                        }
+                                                    }
+                                                }
+                                            })
+                                        }
+                                        else -> null
+                                    },
                                 )
                                 TAB_RADIO -> MixesScreen(
                                     title = radioLabel,
@@ -4527,6 +4572,7 @@ private fun BitChordApp(
                     ) {
                         QueueActionNoticeHost(queueNotice)
                         player.song?.let { song ->
+                            val miniLiked = likeStatusOf(song) == LikeStatus.LIKE
                             MiniPlayer(
                                 song = song,
                                 isPlaying = player.isPlaying,
@@ -4547,10 +4593,16 @@ private fun BitChordApp(
                                 onBlockedControl = showHostOnlyNotice,
                                 dock = activeDock,
                                 pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                progress = {
+                                    val dur = player.durationMs
+                                    if (dur > 0L) (player.position.positionMs.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
+                                },
+                                isLiked = miniLiked,
+                                onToggleLike = { toggleLikeOf(song) },
                                 modifier = Modifier.fillMaxWidth(),
                                 autoMixArtwork = miniArtwork,
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                         }
                         FloatingBottomBar(
                             tabs = tabs,

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
@@ -173,101 +175,75 @@ fun MoodGenreSleeve(
     modifier: Modifier = Modifier,
     titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
-    val tone = remember(item.stripeColor, item.title) { moodTone(item) }
-    Box(modifier = modifier.background(tone.stripe)) {
-        Box(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .fillMaxWidth(1f - MOOD_STRIPE_FRACTION)
-                .background(tone.placeholder),
-        ) {
-            item.thumbnailUrl?.let { artwork ->
+    val bgColor = remember(item.stripeColor, item.title) { spotifyCategoryColor(item) }
+    Box(
+        modifier = modifier
+            .background(bgColor),
+    ) {
+        item.thumbnailUrl?.let { artwork ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(66.dp)
+                    .graphicsLayer {
+                        rotationZ = 25f
+                        translationX = 18f
+                        translationY = 10f
+                        shadowElevation = 8f
+                    }
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.25f)),
+            ) {
                 AsyncImage(
                     model = artwork,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    colorFilter = tone.duotone,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
-        // Pale stripes (Energize's cream, Feel good's mint) would swallow
-        // white type; a soft shade under the title keeps it legible.
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .24f), .62f to Color.Transparent)),
-        )
         Text(
             text = item.title,
             style = titleStyle.copy(
-                shadow = Shadow(Color.Black.copy(alpha = .35f), offset = Offset(0f, 1f), blurRadius = 6f),
+                fontWeight = FontWeight.W800,
+                shadow = Shadow(Color.Black.copy(alpha = .28f), offset = Offset(0f, 1f), blurRadius = 4f),
             ),
-            fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .fillMaxWidth(0.72f)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         )
     }
 }
 
-private class MoodTone(val stripe: Color, val placeholder: Color, val duotone: ColorFilter)
-
-private fun moodTone(item: MoodGenre): MoodTone {
-    val base = item.stripeColor?.let { Color(it.toInt()) } ?: fallbackMoodColor(item.title)
-    // YouTube's palette is already pastel; a touch of black keeps it from
-    // glowing against the black page.
-    val stripe = lerp(base, Color.Black, .08f)
-    val shadow = lerp(base, Color.Black, .68f)
-    val highlight = lerp(base, Color.White, .32f)
-    return MoodTone(
-        stripe = stripe,
-        placeholder = lerp(shadow, highlight, .45f),
-        duotone = duotone(shadow, highlight),
-    )
+private fun spotifyCategoryColor(item: MoodGenre): Color {
+    val raw = item.stripeColor?.let { Color(it.toInt()) }
+    return if (raw != null) lerp(raw, Color.Black, 0.14f) else fallbackMoodColor(item.title)
 }
 
-/**
- * Maps each pixel's luminance onto the ramp [shadow] to [highlight]. Offsets
- * are in 0..255, which Compose honours on Skia too (it rescales them).
- */
-private fun duotone(shadow: Color, highlight: Color): ColorFilter {
-    fun channel(from: Float, to: Float): FloatArray {
-        val span = to - from
-        return floatArrayOf(span * .299f, span * .587f, span * .114f, 0f, from * 255f)
-    }
-    return ColorFilter.colorMatrix(
-        ColorMatrix(
-            channel(shadow.red, highlight.red) +
-                channel(shadow.green, highlight.green) +
-                channel(shadow.blue, highlight.blue) +
-                floatArrayOf(0f, 0f, 0f, 1f, 0f),
-        ),
-    )
-}
-
-/** For a button that came without YouTube's colour: muted, never neon. */
-private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() and Int.MAX_VALUE) % 8) {
-    0 -> Color(0xFFCC6A55)
-    1 -> Color(0xFFC07A92)
-    2 -> Color(0xFF9C8AC0)
-    3 -> Color(0xFF8090C8)
-    4 -> Color(0xFFD0A060)
-    5 -> Color(0xFF6A88B0)
-    6 -> Color(0xFF7AAED0)
-    else -> Color(0xFF86B890)
+/** Rich Spotify browse-category tile palette for categories without a YouTube accent color. */
+private fun fallbackMoodColor(title: String): Color = when ((title.hashCode() and Int.MAX_VALUE) % 10) {
+    0 -> Color(0xFFDC148C) // Pink / Pop
+    1 -> Color(0xFF006450) // Forest / Focus
+    2 -> Color(0xFF8400E7) // Violet / Electronic
+    3 -> Color(0xFF1E3264) // Deep Blue / Indie
+    4 -> Color(0xFFE8115B) // Crimson / Rock
+    5 -> Color(0xFFBC5900) // Amber / Hip-Hop
+    6 -> Color(0xFF148A08) // Spotify Deep Green / Mood
+    7 -> Color(0xFF477D95) // Slate / Chill
+    8 -> Color(0xFFB02897) // Magenta / Party
+    else -> Color(0xFF8D67AB) // Lavender / Classics
 }
 
 /** Gap between mood cards, in both directions. */
-private val MOOD_SPACING = 12.dp
+private val MOOD_SPACING = 10.dp
 
-private val MOOD_CARD_SHAPE = RoundedCornerShape(18.dp)
+private val MOOD_CARD_SHAPE = RoundedCornerShape(4.dp)
 
-/** Width over height; a two-column phone row lands at about 100dp tall. */
+/** Width over height; classic Spotify two-column browse tile proportions. */
 const val MOOD_CARD_ASPECT = 1.72f
 
 /** How much of the card the solid stripe covers before the artwork starts. */

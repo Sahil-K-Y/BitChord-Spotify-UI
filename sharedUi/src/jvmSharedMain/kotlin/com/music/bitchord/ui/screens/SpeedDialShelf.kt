@@ -55,7 +55,7 @@ private const val SPEED_DIAL_ROWS = 3
 private const val SPEED_DIAL_COLUMNS_IN_VIEW = 3.35f
 
 private val SPEED_DIAL_GAP = 8.dp
-private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(10.dp)
+private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(4.dp)
 
 /**
  * The largest a tile is let get. A phone in portrait never reaches it; on a

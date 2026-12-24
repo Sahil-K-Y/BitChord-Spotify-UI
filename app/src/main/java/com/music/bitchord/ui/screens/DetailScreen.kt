@@ -201,7 +201,7 @@ private const val SLEEVE_FRACTION = 0.76f
 /** ...and of its height, so a landscape window still shows the title under it. */
 private const val SLEEVE_MAX_HEIGHT = 0.5f
 
-private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
+private val SLEEVE_SHAPE = RoundedCornerShape(6.dp)
 private val SLEEVE_SHADOW = 18.dp
 
 /**
@@ -1645,7 +1645,7 @@ private fun ActionRow(
             onClick = onPlay,
             size = ARTIST_PLAY_BUTTON,
             iconScale = ARTIST_PLAY_ICON_SCALE,
-            containerColor = playColor ?: Color.White,
+            containerColor = com.music.bitchord.ui.theme.SpotifyPalette.Green,
         )
 
         if (subscription != null) {
@@ -1672,10 +1672,9 @@ private fun ActionRow(
 }
 
 /**
- * A labelled pill in the release page's action row. [filled] is Play: white
- * with black content, so the primary action survives every palette, filling
- * whatever width the row leaves it. Otherwise it wears the light veil and glass
- * rim of the circles beside it — Shuffle, on a page with no Add to sit opposite.
+ * A labelled pill in the release page's action row. [filled] is Play: Spotify
+ * Green (#1DB954) with crisp black content. Otherwise it wears a clean flat
+ * dark surface pill.
  */
 @Composable
 private fun ActionPill(
@@ -1686,8 +1685,6 @@ private fun ActionPill(
     modifier: Modifier = Modifier,
     size: Dp = 50.dp,
 ) {
-    // Resume rather than a flat tap: both start a queue, and the rising pair
-    // says so.
     val haptics = rememberHaptics()
     val content = if (filled) Color.Black else MaterialTheme.colorScheme.onSurface
     Row(
@@ -1696,12 +1693,9 @@ private fun ActionPill(
             .clip(CircleShape)
             .then(
                 if (filled) {
-                    Modifier.background(Color.White)
+                    Modifier.background(com.music.bitchord.ui.theme.SpotifyPalette.Green)
                 } else {
-                    Modifier
-                        .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                        .liquidGlassRim(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                    Modifier.background(Color.White.copy(alpha = 0.14f), CircleShape)
                 },
             )
             .clickable {

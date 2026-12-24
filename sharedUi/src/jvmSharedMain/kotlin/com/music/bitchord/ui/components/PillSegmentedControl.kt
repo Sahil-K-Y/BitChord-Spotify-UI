@@ -73,9 +73,9 @@ fun PillSegmentedControl(
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val trackColor = TRACK_FILL.copy(alpha = if (light) LIGHT_TRACK_ALPHA else DARK_TRACK_ALPHA)
-    val pillColor = if (light) Color.White else DARK_PILL
-    val labelColor = if (light) Color.Black else Color.White
+    val trackColor = if (light) Color(0xFFEDEDED) else com.music.bitchord.ui.theme.SpotifyPalette.Elevated
+    val pillColor = com.music.bitchord.ui.theme.SpotifyPalette.Green
+    val unselectedLabelColor = if (light) Color(0xFF121212) else Color.White
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
 
@@ -109,8 +109,6 @@ fun PillSegmentedControl(
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 
         val scroll = rememberScrollState()
-        // The selection centred, as far as the ends allow: there at once the
-        // first time, slid there after.
         val placed = remember { booleanArrayOf(false) }
         LaunchedEffect(selected, natural, viewport) {
             if (!scrolls || selected == null) return@LaunchedEffect
@@ -125,8 +123,6 @@ fun PillSegmentedControl(
                 .fillMaxWidth()
                 .then(
                     if (scrolls) {
-                        // Out at whichever edge has more beyond it, deepening as
-                        // that edge's overflow grows to a fade's width.
                         val fadePx = with(density) { EDGE_FADE.toPx() }
                         Modifier
                             .fadingEdges(
@@ -149,8 +145,6 @@ fun PillSegmentedControl(
                     Box(
                         Modifier
                             .matchParentSize()
-                            // Read here rather than in composition, so the slide
-                            // relays this box out and recomposes nothing.
                             .layout { measurable, constraints ->
                                 val width = pillWidth.roundToInt().coerceAtLeast(0)
                                 val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
@@ -163,6 +157,12 @@ fun PillSegmentedControl(
                     )
                 }
                 options.forEachIndexed { index, label ->
+                    val isSelected = index == selected
+                    val textInk = when {
+                        index in disabled -> unselectedLabelColor.copy(alpha = DISABLED_LABEL_ALPHA)
+                        isSelected -> Color.Black
+                        else -> unselectedLabelColor
+                    }
                     Box(
                         modifier = Modifier
                             .atX(starts[index])
@@ -185,7 +185,7 @@ fun PillSegmentedControl(
                         Text(
                             text = label,
                             style = style,
-                            color = if (index in disabled) labelColor.copy(alpha = DISABLED_LABEL_ALPHA) else labelColor,
+                            color = textInk,
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -202,16 +202,13 @@ private fun Modifier.atX(x: Float): Modifier = layout { measurable, constraints 
     layout(placeable.width, placeable.height) { placeable.place(IntOffset(x.roundToInt(), 0)) }
 }
 
-private val TrackShape = SquirclePillShape()
-private val PillShape = SquirclePillShape()
+private val TrackShape = androidx.compose.foundation.shape.CircleShape
+private val PillShape = androidx.compose.foundation.shape.CircleShape
 
-/** Apple's tertiary fill: a grey at a quarter on dark and an eighth on light. */
-private val TRACK_FILL = Color(0xFF767680)
-private const val DARK_TRACK_ALPHA = 0.24f
-private const val LIGHT_TRACK_ALPHA = 0.12f
-
-/** The selected segment on dark, Apple's lifted grey; on light it is white. */
-private val DARK_PILL = Color(0xFF636366)
+private val TRACK_FILL = Color(0xFF242424)
+private const val DARK_TRACK_ALPHA = 1f
+private const val LIGHT_TRACK_ALPHA = 1f
+private val DARK_PILL = Color(0xFF1DB954)
 
 private val TRACK_PADDING = 4.dp
 /** Air either side of a label: past this a segment reads as a word, not a cramped tab. */

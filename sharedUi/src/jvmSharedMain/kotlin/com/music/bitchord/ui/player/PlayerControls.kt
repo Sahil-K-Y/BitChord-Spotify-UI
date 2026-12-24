@@ -698,25 +698,41 @@ internal fun TransportRow(
             skipPrevious = true,
         )
         if (isLoading) {
-            // Same footprint as the play/pause target — a smaller box here
-            // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(if (compact) 54.dp else 66.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = Color.Black,
                     strokeWidth = 3.dp,
-                    modifier = Modifier.size(if (compact) 30.dp else 38.dp),
+                    modifier = Modifier.size(if (compact) 26.dp else 32.dp),
                 )
             }
         } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = playSize,
-                touchSize = playTouch,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
+            val circleSize = if (compact) 54.dp else 66.dp
+            val haptics = rememberHaptics()
+            Box(
+                modifier = Modifier
+                    .size(circleSize)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable {
+                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                        playPauseMotion.onTap()
+                        onPlayPause()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
+                    contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+                    tint = Color.Black,
+                    modifier = Modifier.size(if (compact) 26.dp else 32.dp),
+                )
+            }
         }
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
@@ -1075,8 +1091,11 @@ private fun QueuePlaybackPill(
 ) {
     // Both fills tint the live player backdrop, so they follow its palette and
     // transitions without extracting a second color or introducing a fixed accent.
-    val fill by animateColorAsState(Color.White.copy(alpha = if (active) 0.76f else 0.14f), label = "queuePillFill")
-    val ink by animateColorAsState(if (active) Color.Black.copy(alpha = 0.9f) else Color.White, label = "queuePillInk")
+    val fill by animateColorAsState(
+        if (active) com.music.bitchord.ui.theme.SpotifyPalette.Green else Color.White.copy(alpha = 0.14f),
+        label = "queuePillFill",
+    )
+    val ink by animateColorAsState(if (active) Color.Black else Color.White, label = "queuePillInk")
     val haptics = rememberHaptics()
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
     val interaction = remember { MutableInteractionSource() }

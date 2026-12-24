@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -347,8 +350,7 @@ internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
 /** The mini player's cover for a music video: 16:9 at the cover's 40dp height. */
 private val VIDEO_ART_WIDTH = 71.dp
 
-/** Frosted mini player that rides just above the floating tab bar. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
+/** Frosted mini player restyled as Spotify's floating artwork-tinted card above the docked nav bar. */
 @Composable
 fun MiniPlayer(
     song: Song,
@@ -368,10 +370,15 @@ fun MiniPlayer(
     pull: MiniPlayerPull? = null,
     /** False while the expanded player covers this bar. */
     animationsActive: Boolean = true,
+    /** Current playback progress (0f..1f), read inside draw only so ticks never recompose the bar. */
+    progress: () -> Float = { 0f },
+    /** Whether the current song is saved in Liked Songs. */
+    isLiked: Boolean = false,
+    /** Optional handler to toggle Liked Songs directly from the mini-player. */
+    onToggleLike: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
@@ -380,15 +387,22 @@ fun MiniPlayer(
         active = animationsActive && !isLoading,
         reduceMotion = reduceAnimation,
     )
-    // percent rather than a dp figure, so the corner stays exactly half the
-    // height if the row's contents ever change it — which is what keeps a pill
-    // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
-    // directly below it, so the two shapes are the same family.
-    val shape = RoundedCornerShape(percent = 50)
+    val artUrl = rememberRemoteArtworkUrl(song)
+    val palette = com.music.bitchord.ui.theme.rememberArtworkPalette(
+        imageUrl = artUrl,
+        dark = true,
+        artPx = ROW_ART_PX,
+    )
+    val containerColor = if (artUrl != null) {
+        androidx.compose.ui.graphics.lerp(palette.elevated, com.music.bitchord.ui.theme.SpotifyPalette.SurfaceHover, 0.35f)
+    } else {
+        com.music.bitchord.ui.theme.SpotifyPalette.SurfaceHover
+    }
+    val shape = com.music.bitchord.ui.theme.SpotifyPalette.MiniPlayerShape
     Box(
         modifier = modifier
-            .padding(horizontal = BAR_GUTTER)
-            // Ahead of the surface, so a pull lifts the whole of it, frost and all.
+            .padding(horizontal = 8.dp)
+            // Ahead of the surface, so a pull lifts the whole card.
             .miniPlayerGestures(
                 pull = pull,
                 onNext = {
@@ -403,123 +417,131 @@ fun MiniPlayer(
                 onBlocked = onBlockedControl,
             )
             .clip(shape)
-            .then(
-                if (reduceDynamicBlur) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
-                } else {
-                    Modifier.optimizedHazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
-                    )
-                },
-            )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
-            // Deliberately silent: the whole bar is the target, so it catches
-            // stray taps meant for the page behind it, and the sheet rising is
-            // its own confirmation. The glyphs on it still buzz.
+            .background(containerColor)
             .clickable(onClick = onExpand),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = ROW_PADDING_HORIZONTAL,
-                    vertical = ROW_PADDING_VERTICAL,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // A music video plays here at its own 16:9, as the web player's
-            // mini player does, rather than cropped into the square cover.
-            val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
-            val artWidth by animateDpAsState(
-                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
-                label = "miniArtWidth",
-            )
-            Box(
+        Column(Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .size(width = artWidth, height = 40.dp)
-                    .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
-                // A music video keeps playing in the cover's place, cropped to
-                // it, as the web player's mini player does — the full player,
-                // when it is up, takes the picture over.
-                if (showsPicture) {
-                    AndroidMusicVideo(
-                        videoId = song.videoId,
-                        fit = false,
-                        onRenderedChanged = {},
-                        modifier = Modifier.fillMaxSize(),
-                        priority = 0,
+                val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+                val artWidth by animateDpAsState(
+                    targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 42.dp,
+                    label = "miniArtWidth",
+                )
+                Box(
+                    modifier = Modifier
+                        .size(width = artWidth, height = 42.dp)
+                        .playerDockArt(dock, 4.dp)
+                        .clip(com.music.bitchord.ui.theme.SpotifyPalette.ArtShape)
+                        .background(com.music.bitchord.ui.theme.SpotifyPalette.SurfaceHigh),
+                ) {
+                    MiniPlayerArtwork(song, autoMixArtwork)
+                    if (showsPicture) {
+                        AndroidMusicVideo(
+                            videoId = song.videoId,
+                            fit = false,
+                            onRenderedChanged = {},
+                            modifier = Modifier.fillMaxSize(),
+                            priority = 0,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    ExplicitSongTitle(
+                        song = song,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.W700,
+                        ),
+                        color = Color.White,
+                        badgeColor = Color.White.copy(alpha = 0.72f),
+                        fadeOverflow = true,
+                    )
+                    FadingLine(
+                        text = song.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.72f),
                     )
                 }
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                // The badge in the artist line's colour and a long line faded
-                // out at its end, as on the glass bar's mini player.
-                ExplicitSongTitle(
-                    song = song,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fadeOverflow = true,
-                )
-                FadingLine(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
-                    )
+                if (onToggleLike != null) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(if (isLiked) Haptic.ToggleOff else Haptic.ToggleOn)
+                            onToggleLike()
+                        },
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = if (isLiked) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
+                            contentDescription = stringResource(if (isLiked) R.string.remove_from_library else R.string.like),
+                            tint = if (isLiked) com.music.bitchord.ui.theme.SpotifyPalette.Green else Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
-            } else {
+                if (isLoading) {
+                    Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(SPINNER_SIZE),
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                            playPauseMotion.onTap()
+                            onPlayPause()
+                        },
+                        modifier = Modifier.size(GLYPH_SLOT),
+                    ) {
+                        PlayerPlayPauseGlyph(
+                            motion = playPauseMotion,
+                            play = Icons.Rounded.PlayArrow,
+                            pause = Icons.Rounded.Pause,
+                            playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                            pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                            contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                }
                 IconButton(
                     onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
+                        haptics.play(Haptic.SkipNext)
+                        nextMotion.onTap()
+                        onNext()
                     },
-                    modifier = Modifier.size(GLYPH_SLOT),
+                    enabled = !controlsLocked,
+                    modifier = Modifier.size(36.dp),
                 ) {
-                    PlayerPlayPauseGlyph(
-                        motion = playPauseMotion,
-                        play = Icons.Rounded.PlayArrow,
-                        pause = Icons.Rounded.Pause,
-                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
-                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(GLYPH_SIZE),
+                    MiniPlayerNextGlyph(
+                        motion = nextMotion,
+                        tint = Color.White.copy(alpha = if (controlsLocked) 0.3f else 0.9f),
                     )
                 }
             }
-            Spacer(Modifier.width(TRANSPORT_GAP))
-            // Faded and inert rather than removed while the host holds the
-            // controls, so the bar keeps its shape — see [controlsLocked].
-            IconButton(
-                onClick = {
-                    haptics.play(Haptic.SkipNext)
-                    nextMotion.onTap()
-                    onNext()
-                },
-                enabled = !controlsLocked,
-                modifier = Modifier.size(GLYPH_SLOT),
+            // Signature 2dp Spotify playback hairline progress bar along the bottom edge.
+            androidx.compose.foundation.Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .height(2.dp),
             ) {
-                MiniPlayerNextGlyph(
-                    motion = nextMotion,
-                    tint = MaterialTheme.colorScheme.onBackground
-                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
-                )
+                val frac = progress().coerceIn(0f, 1f)
+                drawRect(color = Color.White.copy(alpha = 0.24f))
+                if (frac > 0f) {
+                    drawRect(
+                        color = Color.White,
+                        size = androidx.compose.ui.geometry.Size(size.width * frac, size.height),
+                    )
+                }
             }
         }
     }

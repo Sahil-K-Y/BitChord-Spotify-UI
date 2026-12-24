@@ -20,32 +20,35 @@ import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
 
-// Apple Music's signature red. No longer the primary accent, but kept for the
-// spots (Replay's rank badge) that want that specific red regardless of theme.
-val AccentRed = Color(0xFFFA2D48)
+// Brand accent kept under its existing symbol name for Replay and legacy call sites.
+val AccentRed = SpotifyPalette.Green
 
 private val DarkColors = darkColorScheme(
-    primary = Color.White,
+    primary = SpotifyPalette.Green,
     onPrimary = Color.Black,
-    background = Color.Black,
+    secondary = Color.White,
+    onSecondary = Color.Black,
+    background = SpotifyPalette.Base,
     onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
+    surface = SpotifyPalette.Elevated,
     onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFF2C2C2E),
+    surfaceVariant = SpotifyPalette.SurfaceHigh,
+    onSurfaceVariant = SpotifyPalette.Subtext,
+    outline = SpotifyPalette.Outline,
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color.Black,
-    onPrimary = Color.White,
+    primary = SpotifyPalette.Green,
+    onPrimary = Color.Black,
+    secondary = SpotifyPalette.Base,
+    onSecondary = Color.White,
     background = Color.White,
-    onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
-    onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
-    outline = Color(0xFFE5E5EA),
+    onBackground = SpotifyPalette.Base,
+    surface = Color(0xFFF6F6F6),
+    onSurface = SpotifyPalette.Base,
+    surfaceVariant = Color(0xFFEDEDED),
+    onSurfaceVariant = Color(0xFF535353),
+    outline = Color(0xFFDFDFDF),
 )
 
 /**
