@@ -69,8 +69,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
@@ -194,6 +196,8 @@ fun HomeScreen(
     onAvatarClick: (() -> Unit)? = null,
     /** Optional Radio pill at the end of the chip bar (since the 3-tab bar hides Radio). */
     onOpenRadio: (() -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
@@ -240,6 +244,56 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
+            if (onOpenHistory != null || onOpenSettings != null) {
+                item(key = "home-brand-bar") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = PAGE_GUTTER, end = 6.dp, top = 4.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onAvatarClick != null) {
+                            SpotifyProfileAvatar(
+                                avatarUrl = accountAvatarUrl,
+                                name = accountName,
+                                onClick = onAvatarClick,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(
+                            text = "Spotify",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 23.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+                                letterSpacing = (-0.6).sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onOpenHistory != null) {
+                            androidx.compose.material3.IconButton(onClick = onOpenHistory) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = "Listening history",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(23.dp),
+                                )
+                            }
+                        }
+                        if (onOpenSettings != null) {
+                            androidx.compose.material3.IconButton(onClick = onOpenSettings) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = "Settings",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(23.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (onAvatarClick != null || (onChipSelect != null && chips.isNotEmpty()) || onOpenRadio != null) {
                 item(key = "home-chips") {
                     HomeChipRow(
@@ -248,7 +302,7 @@ fun HomeScreen(
                         onSelect = onChipSelect ?: {},
                         accountAvatarUrl = accountAvatarUrl,
                         accountName = accountName,
-                        onAvatarClick = onAvatarClick,
+                        onAvatarClick = if (onOpenHistory != null || onOpenSettings != null) null else onAvatarClick,
                         onOpenRadio = onOpenRadio,
                         replayYear = replayYear,
                     )

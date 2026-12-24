@@ -69,8 +69,11 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -143,6 +146,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -278,7 +282,7 @@ private const val QUEUE_FLICK_VELOCITY = 450f
  * theirs on as well, which is what makes the whole top of the player closable
  * rather than just its topmost 32dp. See the dismiss band in `NowPlayingScreen`.
  */
-private val DISMISS_STRIP_HEIGHT = 32.dp
+private val DISMISS_STRIP_HEIGHT = 56.dp
 /** The breathing room above the sleeve, needed twice: once to apply, once to measure past. */
 private val ART_BOX_TOP_PAD = 8.dp
 /**
@@ -935,6 +939,7 @@ fun NowPlayingScreen(
     onQueueAddAllToPlaylist: (List<Song>) -> Unit = {},
     /** The platform's Settings-backed AutoMix control, sized by the queue row. */
     queueAutoMixControl: (@Composable (Modifier) -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
     onOpenMenu: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     /**
@@ -3218,46 +3223,93 @@ fun NowPlayingScreen(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        // While the origin caption is present the handle belongs at
-                        // the top of the strip. As lyrics or the queue replace the
-                        // album-cover player, it glides into the now-empty strip's
-                        // vertical centre alongside the caption's fade. Hidden by
-                        // its setting, the strip stays and still closes the sheet.
-                        if (!hidePlayerHandle) Box(
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .offset {
-                                    IntOffset(
-                                        x = 0,
-                                        y = lerp(
-                                            6.dp,
-                                            (topStrip - 5.dp).coerceAtLeast(0.dp) / 2,
-                                            p(),
-                                        ).roundToPx(),
+                        // Spotify Now Playing header bar (chevron down · PLAYING FROM / source · overflow).
+                        WhileShown({ !collapseAlmostDone }) {
+                            val headerKicker = when {
+                                playedBy != null -> "PLAYED BY"
+                                song.radioName != null -> "PLAYING FROM RADIO"
+                                else -> "PLAYING FROM"
+                            }
+                            val headerSource = playedBy
+                                ?: song.radioName
+                                ?: song.playbackSource
+                                ?: song.albumName
+                                ?: stringResource(Res.string.queue)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 6.dp)
+                                    .graphicsLayer { alpha = (1f - p()) * spotifyChromeAlpha },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (onClose != null) {
+                                    IconButton(onClick = onClose) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                                            contentDescription = "Close player",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(30.dp),
+                                        )
+                                    }
+                                } else {
+                                    Spacer(Modifier.size(48.dp))
+                                }
+                                if (!hideSongStatus) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable(onClick = openPlaybackOrigin)
+                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = headerKicker,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.W600,
+                                                letterSpacing = 1.4.sp,
+                                            ),
+                                            color = Color(0xFFB3B3B3),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Text(
+                                            text = headerSource,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontSize = 13.sp,
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.W700,
+                                            ),
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                } else {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                                IconButton(onClick = onOpenMenu) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = "More options",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 }
-                                .width(38.dp)
-                                .height(5.dp)
-                                .graphicsLayer { alpha = spotifyChromeAlpha }
-                                .shadow(2.dp, RoundedCornerShape(3.dp), clip = false)
-                                .clip(RoundedCornerShape(3.dp))
-                                .additiveChrome(LocalPlayerChrome.current)
-                                .background(chromeWhite(0.70f)),
-                        )
-                        // [p] is the shared album-to-panel transition. Keeping this in
-                        // composition until its final frame gives the caption a real
-                        // fade on both entry and exit, but removes its click target
-                        // entirely once lyrics or the queue owns the player.
-                        if (!hideSongStatus) {
-                            WhileShown({ !collapseAlmostDone }) {
-                                PlaybackOriginCaption(
-                                    text = playbackOriginText(song, playedBy),
-                                    onClick = openPlaybackOrigin,
-                                    textAlign = TextAlign.Center,
-                                    contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = 1.dp),
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .graphicsLayer { alpha = (1f - p()) * spotifyChromeAlpha },
+                            }
+                        }
+                        // Keep a subtle centered drag handle while lyrics or queue owns the player.
+                        if (!hidePlayerHandle) {
+                            WhileShown({ p() > 0.01f }) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.Center)
+                                        .width(38.dp)
+                                        .height(4.dp)
+                                        .graphicsLayer { alpha = p() * spotifyChromeAlpha }
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White.copy(alpha = 0.45f)),
                                 )
                             }
                         }

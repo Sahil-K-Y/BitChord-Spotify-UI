@@ -527,19 +527,21 @@ fun MiniPlayer(
                     )
                 }
             }
-            // Signature 2dp Spotify playback hairline progress bar along the bottom edge.
+            // Signature Spotify green playback progress bar along the bottom edge.
             androidx.compose.foundation.Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
-                    .height(2.dp),
+                    .height(2.5.dp),
             ) {
                 val frac = progress().coerceIn(0f, 1f)
-                drawRect(color = Color.White.copy(alpha = 0.24f))
+                val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f)
+                drawRoundRect(color = Color.White.copy(alpha = 0.20f), cornerRadius = radius)
                 if (frac > 0f) {
-                    drawRect(
-                        color = Color.White,
+                    drawRoundRect(
+                        color = com.music.bitchord.ui.theme.SpotifyPalette.Green,
                         size = androidx.compose.ui.geometry.Size(size.width * frac, size.height),
+                        cornerRadius = radius,
                     )
                 }
             }

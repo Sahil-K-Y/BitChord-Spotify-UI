@@ -574,17 +574,18 @@ data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: Dra
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
     Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
         links.forEach { link ->
-            val isDownloads = link.item.browseId == "local:downloads"
-            val tileBrush = if (isDownloads) {
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    colors = listOf(
-                        com.music.bitchord.ui.theme.SpotifyPalette.LikedGradientStart,
-                        com.music.bitchord.ui.theme.SpotifyPalette.LikedGradientEnd,
-                    ),
+            val id = link.item.browseId.orEmpty()
+            val gradientColors = when {
+                id == "local:downloads" -> listOf(
+                    com.music.bitchord.ui.theme.SpotifyPalette.LikedGradientStart,
+                    Color(0xFFBFE2FF),
                 )
-            } else {
-                null
+                id == "local:all" -> listOf(Color(0xFF045143), Color(0xFF009D74))
+                id == "local:cache" -> listOf(Color(0xFF943615), Color(0xFFF89B3E))
+                id == "app:spotify" -> listOf(Color(0xFF124D27), com.music.bitchord.ui.theme.SpotifyPalette.Green)
+                else -> listOf(Color(0xFF2E3757), Color(0xFF7464AC))
             }
+            val tileBrush = androidx.compose.ui.graphics.Brush.linearGradient(colors = gradientColors)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -596,10 +597,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     modifier = Modifier
                         .size(56.dp)
                         .clip(com.music.bitchord.ui.theme.SpotifyPalette.ArtShape)
-                        .let { m ->
-                            if (tileBrush != null) m.background(tileBrush)
-                            else m.background(MaterialTheme.colorScheme.surfaceVariant)
-                        },
+                        .background(tileBrush),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (link.logo != null) {
@@ -607,14 +605,14 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                             painter = painterResource(link.logo),
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(26.dp),
                         )
                     } else {
                         Icon(
                             imageVector = link.icon,
                             contentDescription = null,
-                            tint = if (isDownloads) Color.White else com.music.bitchord.ui.theme.SpotifyPalette.Green,
-                            modifier = Modifier.size(24.dp),
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                 }

@@ -2903,6 +2903,7 @@ private fun BitChordApp(
             // The enriched copy, not player.song — otherwise the menu
             // hides the album and artist rows even once their browse
             // ids have been resolved.
+            onClose = dismissPlayer,
             onOpenMenu = {
                 menuFromQueue = false
                 menuFromPlayer = true
@@ -3722,6 +3723,8 @@ private fun BitChordApp(
                                     accountName = account?.name,
                                     onAvatarClick = openSpotifyAccount,
                                     onOpenRadio = { selectedTab = TAB_RADIO },
+                                    onOpenHistory = { navigator.push(AppRoute.History) },
+                                    onOpenSettings = { navigator.push(AppRoute.Settings) },
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
                                             onShelfLongPress(
