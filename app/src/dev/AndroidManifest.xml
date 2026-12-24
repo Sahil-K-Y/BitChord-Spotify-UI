@@ -3,6 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:label="BitChord Dev"
+        android:label="ankush_x_parminder"
         tools:replace="android:label" />
 </manifest>
