@@ -114,36 +114,26 @@ fun OnboardingScreen(
         if (signedIn && page == PAGE_CONNECT) onFinish()
     }
 
-    // The mesh never settles on one palette: each crossfade is as long as the
-    // hold, so one runs straight into the next.
-    val palette = cyclingMeshPalette(if (page == PAGE_NAME) WelcomeMeshPalettes else ConnectPalettes)
+    // Authentic Spotify dark canvas with a subtle emerald glow from the top —
+    // no Apple rainbow mesh anywhere.
+    val base = com.music.bitchord.ui.theme.SpotifyPalette.Base
+    val greenGlow = com.music.bitchord.ui.theme.SpotifyPalette.GreenWash
 
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black)
-            // Swallows every touch the pages don't, so nothing reaches the app
-            // laid out underneath — and a tap on the backdrop puts the keyboard
-            // away, which is where a thumb goes to dismiss one.
+            .background(base)
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
-        MeshGradientBackground(
-            palette = palette,
-            trackKey = page,
-            continuous = true,
-            driftMillis = 6_000,
-            colorFadeMillis = MESH_CYCLE_MILLIS,
-        )
-        // The mesh carries its own light scrim for a player's controls; two
-        // full-width buttons and a paragraph want the foot of it a shade deeper.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.05f),
-                        0.55f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.45f),
+                        0f to greenGlow.copy(alpha = 0.65f),
+                        0.42f to greenGlow.copy(alpha = 0.16f),
+                        0.72f to base,
+                        1f to Color.Black,
                     ),
                 ),
         )
@@ -152,10 +142,10 @@ fun OnboardingScreen(
             targetState = page,
             transitionSpec = {
                 val forward = targetState > initialState
-                val slide = tween<IntOffset>(420)
-                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(320, 100)))
+                val slide = tween<IntOffset>(360)
+                (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(260, 80)))
                     .togetherWith(
-                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(200)),
+                        slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(180)),
                     )
             },
             label = "onboardingPage",
@@ -196,7 +186,8 @@ private fun OnboardingPage(content: @Composable ColumnScope.() -> Unit) {
             Modifier
                 .fillMaxSize()
                 .widthIn(max = 520.dp)
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
         )
     }
@@ -209,52 +200,66 @@ private fun ColumnScope.NamePage(
     onNameChange: (String) -> Unit,
     onNext: () -> Unit,
 ) {
-    // With the keyboard up there is room for the title or the logo, not both;
-    // the title is the one that says where you are.
     val keyboardUp = WindowInsets.isImeVisible
     AnimatedVisibility(
         visible = !keyboardUp,
         enter = fadeIn() + expandVertically(),
         exit = fadeOut() + shrinkVertically(),
     ) {
-        Column {
-            Spacer(Modifier.height(56.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(64.dp))
             Image(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(width = 46.dp, height = 30.dp),
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_photo),
+                contentDescription = "ankush_x_parminder",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "ankush_x_parminder",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.W800,
+                    letterSpacing = (-0.2).sp,
+                ),
+                color = com.music.bitchord.ui.theme.SpotifyPalette.Green,
             )
         }
     }
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(26.dp))
     Title(stringResource(R.string.onboarding_title))
 
     Spacer(Modifier.weight(1f))
 
     Text(
         text = stringResource(R.string.onboarding_name_prompt),
-        style = MaterialTheme.typography.titleMedium,
-        fontSize = 17.sp,
-        color = Color.White.copy(alpha = 0.78f),
-        modifier = Modifier.padding(start = 4.dp),
+        style = MaterialTheme.typography.titleMedium.copy(
+            fontSize = 15.sp,
+            fontWeight = FontWeight.W700,
+        ),
+        color = Color.White,
+        textAlign = TextAlign.Start,
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
     )
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
     NameField(value = name, onValueChange = onNameChange, onDone = onNext)
     Spacer(Modifier.height(10.dp))
     Text(
         text = stringResource(R.string.onboarding_name_footer),
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.55f),
-        modifier = Modifier.padding(horizontal = 4.dp),
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+        color = com.music.bitchord.ui.theme.SpotifyPalette.Subtext,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
     )
-    Spacer(Modifier.height(28.dp))
+    Spacer(Modifier.height(24.dp))
     PillButton(
         label = stringResource(R.string.onboarding_next),
         onClick = onNext,
         enabled = name.isNotBlank(),
         primary = true,
     )
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
 }
 
 @Composable
@@ -263,17 +268,30 @@ private fun ColumnScope.ConnectPage(
     onSignIn: () -> Unit,
     onSkip: () -> Unit,
 ) {
-    Spacer(Modifier.height(16.dp))
-    BackButton(onBack)
-    Spacer(Modifier.height(20.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.Start) {
+        BackButton(onBack)
+    }
+    Spacer(Modifier.height(32.dp))
+    Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_photo),
+        contentDescription = "ankush_x_parminder",
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = Modifier
+            .size(64.dp)
+            .clip(CircleShape),
+    )
+    Spacer(Modifier.height(22.dp))
     Title(stringResource(R.string.onboarding_connect_title))
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(12.dp))
     Text(
         text = stringResource(R.string.onboarding_connect_body),
-        style = MaterialTheme.typography.bodyLarge,
-        fontSize = 17.sp,
-        lineHeight = 23.sp,
-        color = Color.White.copy(alpha = 0.72f),
+        style = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+        ),
+        color = com.music.bitchord.ui.theme.SpotifyPalette.Subtext,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 8.dp),
     )
 
     Spacer(Modifier.weight(1f))
@@ -296,49 +314,46 @@ private fun ColumnScope.ConnectPage(
         onClick = onSkip,
         primary = false,
     )
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
 }
 
-/** Replay's heading, scaled up: the one line each page exists to say. */
 @Composable
 private fun Title(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.displayLarge.copy(
-            fontSize = 40.sp,
-            lineHeight = 44.sp,
-            letterSpacing = (-1.2).sp,
+            fontSize = 32.sp,
+            lineHeight = 38.sp,
+            fontWeight = FontWeight.W800,
+            letterSpacing = (-0.8).sp,
         ),
         color = Color.White,
+        textAlign = TextAlign.Center,
     )
 }
 
-/**
- * The name, set in the heading's own face and weight so what you type reads
- * as part of the page rather than a form on top of it.
- */
 @Composable
 private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit) {
-    val style = MaterialTheme.typography.displayLarge.copy(
-        fontSize = 26.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.6).sp,
+    val style = MaterialTheme.typography.titleLarge.copy(
+        fontSize = 18.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.W600,
         color = Color.White,
     )
     Box(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .padding(horizontal = 24.dp),
+            .height(54.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .background(com.music.bitchord.ui.theme.SpotifyPalette.SurfaceHigh)
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
             Text(
                 text = stringResource(R.string.onboarding_name_hint),
                 style = style,
-                color = Color.White.copy(alpha = 0.38f),
+                color = com.music.bitchord.ui.theme.SpotifyPalette.SubtextDim,
                 maxLines = 1,
             )
         }
@@ -347,7 +362,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = style,
-            cursorBrush = SolidColor(Color.White),
+            cursorBrush = SolidColor(com.music.bitchord.ui.theme.SpotifyPalette.Green),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,
                 autoCorrectEnabled = false,
@@ -359,11 +374,6 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
     }
 }
 
-/**
- * A full-width capsule. Primary is white on the mesh, the way Apple Music's
- * own welcome sheet does it; secondary is the same shape in frosted white, so
- * the pair reads as a choice rather than a button and an afterthought.
- */
 @Composable
 private fun PillButton(
     label: String,
@@ -375,18 +385,27 @@ private fun PillButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(stiffness = 900f), label = "pillScale")
-    val alpha by animateFloatAsState(if (enabled) 1f else 0.4f, tween(180), label = "pillAlpha")
+    val alpha by animateFloatAsState(if (enabled) 1f else 0.45f, tween(160), label = "pillAlpha")
     Row(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 this.alpha = alpha
             }
             .clip(CircleShape)
-            .background(if (primary) Color.White else Color.White.copy(alpha = 0.16f))
+            .background(if (primary) com.music.bitchord.ui.theme.SpotifyPalette.Green else Color.Transparent)
+            .then(
+                if (!primary) {
+                    Modifier.then(
+                        Modifier.background(Color.White.copy(alpha = 0.06f), CircleShape),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -402,9 +421,11 @@ private fun PillButton(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.W700,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.W700,
+                letterSpacing = 0.sp,
+            ),
             color = if (primary) Color.Black else Color.White,
             textAlign = TextAlign.Center,
             maxLines = 1,

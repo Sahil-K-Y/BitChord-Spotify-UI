@@ -443,18 +443,11 @@ private fun YearChrome(
                 color = Color.White,
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
-            )
-            Spacer(Modifier.width(7.dp))
             Text(
-                text = "BitChord",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White.copy(alpha = 0.9f),
+                text = "ankush_x_parminder",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.W800,
+                color = com.music.bitchord.ui.theme.SpotifyPalette.Green,
             )
         }
     }

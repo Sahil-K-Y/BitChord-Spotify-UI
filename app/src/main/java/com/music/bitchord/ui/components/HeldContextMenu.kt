@@ -151,16 +151,9 @@ fun <T : Any> HeldContextMenu(
     // frost rather than the surface greys reading as a flat slab over it. With
     // no blur behind there is nothing for that to frost, so the plate firms up
     // to stay legible over the bare scrim.
-    val plate = (if (dark) Color.Black else Color.White).copy(alpha = if (reduceDynamicBlur) 0.85f else 0.5f)
-    val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
-    // The scrim does less work when the blur is there to push the page back,
-    // and more when it is the only thing doing it.
-    val scrimColor = when {
-        reduceDynamicBlur && dark -> Color.Black.copy(alpha = 0.62f)
-        reduceDynamicBlur -> Color.Black.copy(alpha = 0.36f)
-        dark -> Color.Black.copy(alpha = 0.30f)
-        else -> Color.Black.copy(alpha = 0.10f)
-    }
+    val plate = if (dark) com.music.bitchord.ui.theme.SpotifyPalette.Elevated else Color.White
+    val hairline = if (dark) com.music.bitchord.ui.theme.SpotifyPalette.Outline else Color(0xFFE5E5E5)
+    val scrimColor = if (dark) Color.Black.copy(alpha = 0.72f) else Color.Black.copy(alpha = 0.36f)
     val cardShape = RoundedCornerShape(CARD_RADIUS)
     val platePadding = 8.dp
     // The picture's corners run parallel to the plate's. It is taken inside
@@ -246,8 +239,7 @@ fun <T : Any> HeldContextMenu(
                     .iosMenuPanel(fillOverride = plate, rimOverride = hairline)
                     .padding(vertical = 8.dp),
             ) {
-                // Added onto the plate, on a dark one only: see [IosMenuPopover].
-                Column(Modifier.additiveChrome(dark && !plain)) {
+                Column {
                     actions(menuItem)
                 }
             }

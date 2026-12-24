@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -259,12 +260,10 @@ private fun StationTile(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
+                    imageVector = com.music.bitchord.ui.icons.BitChordIcons.TabRadio,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier
-                        .fillMaxWidth(TILE_LOGO_FRACTION)
-                        .aspectRatio(LOGO_ASPECT),
+                    tint = com.music.bitchord.ui.theme.SpotifyPalette.Green,
+                    modifier = Modifier.size(36.dp),
                 )
             }
             Text(

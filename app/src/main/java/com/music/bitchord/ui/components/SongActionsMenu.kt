@@ -21,8 +21,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -217,33 +223,84 @@ fun SongActionsMenu(
         val canRate = isOffline || signedIn
         val shareAction = onShare?.takeIf { !isOffline }
 
-        // Leads with the actions it is opened for most, as tiles: the rating
-        // — kept up after a tap, so the new state shows in place — and Share.
-        if (canRate || shareAction != null) {
-            if (startsGroup()) IosMenuSeparator()
-            IosMenuQuickActions {
-                if (canRate) {
-                    IosMenuQuickAction(
-                        icon = if (liked) SfIcons.StarFill else SfIcons.Star,
-                        label = stringResource(R.string.like),
-                        tint = if (liked) palette.accent else null,
-                        onClick = onToggleLike,
+        // Spotify-style bottom sheet header: cover art + song title + artist.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(com.music.bitchord.ui.theme.SpotifyPalette.ArtShape)
+                    .background(com.music.bitchord.ui.theme.SpotifyPalette.SurfaceHigh),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = song.title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.W700,
+                    ),
+                    color = palette.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (song.artist.isNotBlank()) {
+                    Text(
+                        text = song.artist,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                        color = palette.onBackgroundVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                }
-                // No dislike for a device file: there is no recommendation
-                // feed on the device for one to steer.
-                if (signedIn && !isOffline) {
-                    IosMenuQuickAction(
-                        icon = if (disliked) BrokenHeart.Fill else BrokenHeart.Outline,
-                        label = stringResource(R.string.dislike),
-                        tint = if (disliked) palette.accent else null,
-                        onClick = onToggleDislike,
-                    )
-                }
-                shareAction?.let {
-                    IosMenuQuickAction(icon = SfIcons.Share, label = stringResource(R.string.share), onClick = it)
                 }
             }
+        }
+        IosMenuSeparator()
+        drawnAny = false
+
+        if (canRate) {
+            ActionRow(
+                icon = if (liked) {
+                    androidx.compose.material.icons.Icons.Rounded.CheckCircle
+                } else {
+                    androidx.compose.material.icons.Icons.Rounded.AddCircleOutline
+                },
+                label = if (liked) "Remove from Liked Songs" else "Add to Liked Songs",
+                tint = if (liked) com.music.bitchord.ui.theme.SpotifyPalette.Green else null,
+                accent = com.music.bitchord.ui.theme.SpotifyPalette.Green,
+                onClick = onToggleLike,
+            )
+            drawnAny = true
+        }
+        if (signedIn && !isOffline) {
+            ActionRow(
+                icon = if (disliked) {
+                    androidx.compose.material.icons.Icons.Rounded.ThumbDown
+                } else {
+                    androidx.compose.material.icons.Icons.Rounded.ThumbDownOffAlt
+                },
+                label = stringResource(R.string.dislike),
+                tint = if (disliked) com.music.bitchord.ui.theme.SpotifyPalette.Green else null,
+                accent = palette.accent,
+                onClick = onToggleDislike,
+            )
+            drawnAny = true
+        }
+        shareAction?.let {
+            ActionRow(
+                icon = androidx.compose.material.icons.Icons.Rounded.Share,
+                label = stringResource(R.string.share),
+                accent = palette.accent,
+                onClick = it,
+            )
+            drawnAny = true
         }
 
         // Remove from history — only shown when opened from the History screen
