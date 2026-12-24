@@ -413,7 +413,7 @@ private fun StoryChrome(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "ankush_x_parminder",
+                text = "Spotify",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.W800,
                 color = com.music.bitchord.ui.theme.SpotifyPalette.Green,

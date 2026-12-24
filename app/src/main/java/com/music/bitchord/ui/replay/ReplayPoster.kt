@@ -406,7 +406,7 @@ private fun drawHeader(
     val brand = type.heading(36f, 0xFF1DB954.toInt()).apply {
         textAlign = Paint.Align.RIGHT
     }
-    canvas.drawText("ankush_x_parminder", POSTER_W - MARGIN, 132f, brand)
+    canvas.drawText("Spotify", POSTER_W - MARGIN, 132f, brand)
 
     val credit = listOfNotNull(
         holder.ifBlank { context.getString(R.string.default_replay_holder) },

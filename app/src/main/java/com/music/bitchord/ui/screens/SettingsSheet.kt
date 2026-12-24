@@ -2142,7 +2142,7 @@ fun SettingsScreen(
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
         Text(
-            text = "ankush_x_parminder $version\nMusic powered by YouTube Music",
+            text = "Spotify $version\nMusic powered by YouTube Music",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

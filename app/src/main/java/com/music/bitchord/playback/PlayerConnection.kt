@@ -887,7 +887,9 @@ fun Song.toMediaItem(): MediaItem {
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(title)
+            .setDisplayTitle(title)
             .setArtist(artist)
+            .setSubtitle(artist)
             // The release this track came off, when whoever queued it knew.
             //
             // A native field rather than an extra because Media3 bundles this

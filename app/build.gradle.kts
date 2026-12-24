@@ -145,7 +145,7 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "com.dev.bitchord"
-            resValue("string", "app_name", "ankush_x_parminder")
+            resValue("string", "app_name", "Spotify")
         }
         create("prod") {
             dimension = "env"

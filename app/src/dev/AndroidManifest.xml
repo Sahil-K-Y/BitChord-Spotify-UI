@@ -3,6 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:label="ankush_x_parminder"
+        android:label="Spotify"
         tools:replace="android:label" />
 </manifest>

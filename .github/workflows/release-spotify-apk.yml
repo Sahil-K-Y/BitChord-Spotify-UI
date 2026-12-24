@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build & Publish ankush_x_parminder APK
+    name: Build & Publish Spotify APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,17 +37,17 @@ jobs:
       - name: Prepare release asset
         run: |
           mkdir -p release-assets
-          cp app/build/outputs/apk/dev/debug/app-dev-arm64-v8a-debug.apk release-assets/ankush_x_parminder-arm64-v8a.apk
+          cp app/build/outputs/apk/dev/debug/app-dev-arm64-v8a-debug.apk release-assets/Spotify-arm64-v8a.apk
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.11.1-ankush-x-parminder >/dev/null 2>&1; then
-            gh release upload v1.11.1-ankush-x-parminder release-assets/*.apk --clobber
+          if gh release view v1.11.1-spotify >/dev/null 2>&1; then
+            gh release upload v1.11.1-spotify release-assets/*.apk --clobber
           else
-            gh release create v1.11.1-ankush-x-parminder release-assets/*.apk \
+            gh release create v1.11.1-spotify release-assets/*.apk \
               --target spotify-ui \
-              --title "ankush_x_parminder v1.11.1" \
-              --notes "Spotify-inspired Android music player (**ankush_x_parminder**) with custom launcher logo, built on BitChord v1.11.1 (GPL-3.0). Download \`ankush_x_parminder-arm64-v8a.apk\` to install (replaces the earlier \`BitChord Dev\` build in place)."
+              --title "Spotify v1.11.1" \
+              --notes "Spotify-styled Android music player powered by YouTube Music with custom portrait launcher icon and Always-On Display / lock-screen media visibility fix (GPL-3.0). Download \`Spotify-arm64-v8a.apk\` to install (replaces the earlier build in place)."
           fi

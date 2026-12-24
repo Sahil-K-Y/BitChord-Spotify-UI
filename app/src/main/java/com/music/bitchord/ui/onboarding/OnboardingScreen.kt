@@ -210,7 +210,7 @@ private fun ColumnScope.NamePage(
             Spacer(Modifier.height(64.dp))
             Image(
                 painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_photo),
-                contentDescription = "ankush_x_parminder",
+                contentDescription = "Spotify",
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier
                     .size(72.dp)
@@ -218,7 +218,7 @@ private fun ColumnScope.NamePage(
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "ankush_x_parminder",
+                text = "Spotify",
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.W800,
@@ -274,7 +274,7 @@ private fun ColumnScope.ConnectPage(
     Spacer(Modifier.height(32.dp))
     Image(
         painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_photo),
-        contentDescription = "ankush_x_parminder",
+        contentDescription = "Spotify",
         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         modifier = Modifier
             .size(64.dp)

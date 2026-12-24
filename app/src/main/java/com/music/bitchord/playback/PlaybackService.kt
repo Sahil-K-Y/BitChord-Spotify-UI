@@ -1735,12 +1735,59 @@ class PlaybackService : MediaLibraryService() {
         measuredBitrateCache.clear()
         QualityUpgrade.forgetLastSession()
 
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            val channel = android.app.NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.playback_channel_name),
+                android.app.NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setShowBadge(false)
+                enableVibration(false)
+                enableLights(false)
+                setSound(null, null)
+            }
+            manager?.createNotificationChannel(channel)
+        }
+        val baseNotificationProvider = DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId(CHANNEL_ID)
+            .setChannelName(R.string.playback_channel_name)
+            .build()
+            .apply { setSmallIcon(R.drawable.ic_notification_logo) }
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this)
-                .setChannelId(CHANNEL_ID)
-                .setChannelName(R.string.playback_channel_name)
-                .build()
-                .apply { setSmallIcon(R.drawable.ic_notification_logo) },
+            object : androidx.media3.session.MediaNotification.Provider {
+                override fun createNotification(
+                    mediaSession: MediaSession,
+                    customLayout: ImmutableList<CommandButton>,
+                    actionFactory: androidx.media3.session.MediaNotification.ActionFactory,
+                    onNotificationChangedCallback: androidx.media3.session.MediaNotification.Provider.Callback,
+                ): androidx.media3.session.MediaNotification {
+                    val mediaNotification = baseNotificationProvider.createNotification(
+                        mediaSession,
+                        customLayout,
+                        actionFactory,
+                        onNotificationChangedCallback,
+                    )
+                    // Explicitly mark media notification public & transport for Android AOD / lock screens.
+                    mediaNotification.notification.visibility = android.app.Notification.VISIBILITY_PUBLIC
+                    mediaNotification.notification.category = android.app.Notification.CATEGORY_TRANSPORT
+                    if (mediaSession.player.isPlaying) {
+                        mediaNotification.notification.flags =
+                            mediaNotification.notification.flags or android.app.Notification.FLAG_ONGOING_EVENT
+                    }
+                    return mediaNotification
+                }
+
+                override fun handleCustomCommand(
+                    session: MediaSession,
+                    action: String,
+                    extras: Bundle,
+                ): Boolean = baseNotificationProvider.handleCustomCommand(session, action, extras)
+
+                override fun getNotificationChannelInfo(): androidx.media3.session.MediaNotification.Provider.NotificationChannelInfo =
+                    baseNotificationProvider.notificationChannelInfo
+            },
         )
 
         // Both the player screen and notification route their Shuffle command
@@ -10182,11 +10229,15 @@ class PlaybackService : MediaLibraryService() {
             val base = wrappedPlayer.mediaMetadata
             // Nothing queued, nothing to caption: the last track's line stays with it.
             val subtitle = getSubtitle()?.takeIf { wrappedPlayer.currentMediaItem != null }
-            return if (!subtitle.isNullOrBlank()) {
-                base.buildUpon().setSubtitle(subtitle).build()
-            } else {
-                base
+            val resolvedSubtitle = subtitle?.takeIf { it.isNotBlank() } ?: base.artist
+            val builder = base.buildUpon()
+            if (base.displayTitle.isNullOrBlank() && !base.title.isNullOrBlank()) {
+                builder.setDisplayTitle(base.title)
             }
+            if (!resolvedSubtitle.isNullOrBlank()) {
+                builder.setSubtitle(resolvedSubtitle)
+            }
+            return builder.build()
         }
 
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
@@ -11952,7 +12003,7 @@ class PlaybackService : MediaLibraryService() {
         /** Length of a FLAC STREAMINFO block, which the format fixes at 34 bytes. */
         const val STREAM_INFO_BYTES = 34
 
-        const val CHANNEL_ID = "bitchord_playback"
+        const val CHANNEL_ID = "spotify_playback"
         const val SESSION_ID = "BitChordPlayback"
 
         /** How often played-seconds are sampled off the player. */
