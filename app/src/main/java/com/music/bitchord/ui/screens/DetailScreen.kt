@@ -52,7 +52,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import com.music.bitchord.data.model.LibraryState
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
@@ -950,21 +952,18 @@ private fun ReleaseHeader(
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
     val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
+    val spotifyArtShape = com.music.bitchord.ui.theme.SpotifyPalette.ArtShape
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // Clear of the floating bar, which only a full-bleed sleeve runs under.
-            .padding(top = if (bleed) 0.dp else topBarContentPadding(), bottom = 18.dp),
+            .padding(top = if (bleed) 0.dp else topBarContentPadding(), bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (bleed) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    // Laid out shorter than it draws, so the title rides up into
-                    // the dissolve rather than starting under a band of page
-                    // colour where the sleeve has already gone.
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         val height = (placeable.height - FULL_BLEED_TITLE_OVERLAP.roundToPx()).coerceAtLeast(0)
@@ -980,18 +979,12 @@ private fun ReleaseHeader(
                     onState = { artFailed = it is AsyncImagePainter.State.Error },
                     modifier = Modifier
                         .matchParentSize()
-                        // The mask below erases part of what this layer drew,
-                        // which it can only do in a buffer of its own.
                         .graphicsLayer {
                             compositingStrategy = CompositingStrategy.Offscreen
-                            // Hand off to the clip so its dissolve reveals the
-                            // page colour, not the still sleeve underneath.
                             alpha = 1f - canvasCover
                         }
                         .drawWithContent {
                             drawContent()
-                            // The player banner's dissolve, along smootherstep so
-                            // neither end of it shows as a line.
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
@@ -1006,8 +999,6 @@ private fun ReleaseHeader(
                         }
                         .background(palette.elevated),
                 )
-                // Beside the still rather than inside its layer: a clip's
-                // TextureView takes no Compose mask, so it dissolves itself.
                 canvas?.let { clip ->
                     CanvasArtworkPlayer(
                         canvas = clip,
@@ -1020,16 +1011,11 @@ private fun ReleaseHeader(
             }
         } else Box(
             Modifier
-                .size(sleeveSize)
-                .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
-                .background(palette.elevated)
-                .thumbnailBorder(SLEEVE_SHAPE),
+                .size((sleeveSize * 0.86f).coerceAtMost(248.dp))
+                .shadow(22.dp, spotifyArtShape)
+                .clip(spotifyArtShape)
+                .background(palette.elevated),
         ) {
-            // A cover that isn't there, or wouldn't load — a device folder, a
-            // playlist with nothing on it yet, files with no picture — gets a
-            // placeholder sleeve rather than an empty square. Not shown while a
-            // real one is still on its way, so a loading cover doesn't flash
-            // a glyph first.
             if (page.thumbnailUrl == null || artFailed) {
                 CoverPlaceholder(
                     icon = page.placeholderIcon(),
@@ -1045,9 +1031,6 @@ private fun ReleaseHeader(
                 onState = { artFailed = it is AsyncImagePainter.State.Error },
                 modifier = Modifier.matchParentSize(),
             )
-            // Animated cover art, inside the same frame. Always running:
-            // unlike the player's sleeve there is no transport here to follow,
-            // and the page is only up while it's being read.
             canvas?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
@@ -1058,137 +1041,164 @@ private fun ReleaseHeader(
         }
 
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = page.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = palette.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = HEADER_GUTTER),
-        )
-        if (credit.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PAGE_GUTTER),
+            horizontalAlignment = Alignment.Start,
+        ) {
             Text(
-                text = credit,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 19.sp,
+                text = page.title,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.W800,
+                    fontSize = 24.sp,
+                    letterSpacing = (-0.5).sp,
                 ),
-                color = palette.onBackgroundVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
+                color = palette.onBackground,
+                textAlign = TextAlign.Start,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(horizontal = HEADER_GUTTER)
-                    .let { m ->
+            )
+            if (credit.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = credit,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.W700,
+                        fontSize = 14.sp,
+                    ),
+                    color = palette.onBackground,
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.let { m ->
                         val id = artist?.artistId
                         if (id == null || onArtistClick == null) {
                             m
                         } else {
-                            m.clip(RoundedCornerShape(6.dp))
+                            m.clip(RoundedCornerShape(4.dp))
                                 .clickable { onArtistClick(id, artist.artist) }
                         }
                     },
-            )
-        }
-        if (meta.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.onBackgroundVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = HEADER_GUTTER),
-            )
+                )
+            }
+            if (meta.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.W500,
+                        fontSize = 12.5.sp,
+                    ),
+                    color = palette.onBackgroundVariant,
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         if (songs.isNotEmpty()) {
-            // Only where YouTube said the release can be saved and the caller
-            // is willing to take the write — see [onToggleLibrary].
             val library = page.library?.takeIf { onToggleLibrary != null }
-            Spacer(Modifier.height(18.dp))
+            val haptics = rememberHaptics()
+            Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier
-                    .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
                     .fillMaxWidth()
-                    .padding(horizontal = HEADER_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
+                    .padding(horizontal = PAGE_GUTTER),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (page.browseId.startsWith("local:")) {
-                    // Already on this device — a folder, a download, a local
-                    // playlist — so there is no library to add it to, and a
-                    // greyed-out plus would only promise one. Apple Music's
-                    // own pair for that case: Play and Shuffle, side by side.
-                    ActionPill(
-                        icon = BitChordIcons.Play,
-                        label = stringResource(R.string.play),
-                        onClick = onPlay,
-                        filled = true,
-                        size = RELEASE_SIDE_BUTTON,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ActionPill(
-                        icon = BitChordIcons.Shuffle,
-                        label = stringResource(R.string.shuffle),
-                        onClick = onShuffle,
-                        filled = false,
-                        size = RELEASE_SIDE_BUTTON,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // The song cache's copies, saved to Downloads in one go —
-                    // from disk, so it works offline. See [LocalFolder.onDownload].
-                    onDownloadAll?.let {
-                        CircleIconButton(
-                            icon = Icons.Rounded.Download,
-                            contentDescription = stringResource(R.string.download_all),
-                            onClick = it,
-                            size = RELEASE_SIDE_BUTTON,
-                        )
-                    }
-                    return@Row
-                }
-                CircleIconButton(
-                    icon = BitChordIcons.Shuffle,
-                    contentDescription = stringResource(R.string.shuffle),
-                    onClick = onShuffle,
-                    haptic = Haptic.Resume,
-                    size = RELEASE_SIDE_BUTTON,
-                )
-                ActionPill(
-                    icon = BitChordIcons.Play,
-                    label = stringResource(R.string.play),
-                    onClick = onPlay,
-                    filled = true,
-                    size = RELEASE_SIDE_BUTTON,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f),
-                )
-                if (library != null) {
-                    CircleIconButton(
-                        // A tick, not a filled-in plus: the pair reads as
-                        // "not yet / done", which is what the state is.
-                        icon = if (library.saved) BitChordIcons.Check else BitChordIcons.Plus,
-                        contentDescription = if (library.saved) {
-                            stringResource(R.string.remove_from_library)
-                        } else {
-                            stringResource(R.string.add_to_library)
-                        },
-                        onClick = { onToggleLibrary?.invoke() },
-                        haptic = if (library.saved) Haptic.ToggleOff else Haptic.ToggleOn,
-                        size = RELEASE_SIDE_BUTTON,
+                ) {
+                    if (!page.browseId.startsWith("local:") && library != null) {
+                        IconButton(
+                            onClick = {
+                                haptics.play(if (library.saved) Haptic.ToggleOff else Haptic.ToggleOn)
+                                onToggleLibrary?.invoke()
+                            },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (library.saved) {
+                                    androidx.compose.material.icons.Icons.Rounded.CheckCircle
+                                } else {
+                                    androidx.compose.material.icons.Icons.Rounded.AddCircleOutline
+                                },
+                                contentDescription = if (library.saved) {
+                                    stringResource(R.string.remove_from_library)
+                                } else {
+                                    stringResource(R.string.add_to_library)
+                                },
+                                tint = if (library.saved) {
+                                    com.music.bitchord.ui.theme.SpotifyPalette.Green
+                                } else {
+                                    palette.onBackgroundVariant
+                                },
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    } else if (!page.browseId.startsWith("local:")) {
+                        IconButton(
+                            onClick = {},
+                            enabled = false,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Rounded.AddCircleOutline,
+                                contentDescription = stringResource(R.string.add_to_library),
+                                tint = palette.onBackgroundVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                    }
+                    onDownloadAll?.let { download ->
+                        IconButton(
+                            onClick = download,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = stringResource(R.string.download_all),
+                                tint = palette.onBackgroundVariant,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        haptics.play(Haptic.Resume)
+                        onShuffle()
+                    },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.Shuffle,
+                        contentDescription = stringResource(R.string.shuffle),
+                        tint = palette.onBackgroundVariant,
+                        modifier = Modifier.size(25.dp),
                     )
-                } else {
-                    // Shown but greyed out for a guest, rather than leaving a
-                    // hole beside Play.
-                    CircleIconButton(
-                        icon = BitChordIcons.Plus,
-                        contentDescription = stringResource(R.string.add_to_library),
-                        onClick = {},
-                        size = RELEASE_SIDE_BUTTON,
-                        enabled = false,
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(com.music.bitchord.ui.theme.SpotifyPalette.Green)
+                        .clickable {
+                            haptics.play(Haptic.Resume)
+                            onPlay()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.Play,
+                        contentDescription = stringResource(R.string.play),
+                        tint = Color.Black,
+                        modifier = Modifier.size(28.dp),
                     )
                 }
             }

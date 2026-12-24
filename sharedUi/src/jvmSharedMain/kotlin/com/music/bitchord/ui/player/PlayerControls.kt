@@ -664,10 +664,13 @@ internal fun TransportRow(
     onNext: () -> Unit,
     compact: Boolean = false,
     animationsActive: Boolean = true,
+    shuffleEnabled: Boolean = false,
+    repeatMode: Int = RepeatModes.OFF,
+    onToggleShuffle: (() -> Unit)? = null,
+    onCycleRepeat: (() -> Unit)? = null,
+    controlsLocked: Boolean = false,
 ) {
-    val playSize = if (compact) 58.dp else 74.dp
-    val playTouch = if (compact) 76.dp else 92.dp
-    val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
+    val skipSize = if (compact) 40.dp else 44.dp
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
@@ -678,18 +681,45 @@ internal fun TransportRow(
         active = animationsActive && !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
         reduceMotion = reduceAnimation,
     )
+    val haptics = rememberHaptics()
+    val green = com.music.bitchord.ui.theme.SpotifyPalette.Green
     Row(
         modifier = Modifier.fillMaxWidth(),
-        // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
-        // the three buttons spread a little further apart from each other.
-        horizontalArrangement = Arrangement.SpaceAround,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onToggleShuffle != null) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !controlsLocked) {
+                        haptics.play(if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn)
+                        onToggleShuffle()
+                    },
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = BitChordIcons.QueueShuffle,
+                    contentDescription = stringResource(if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off),
+                    tint = if (shuffleEnabled) green else Color.White.copy(alpha = if (controlsLocked) 0.35f else 0.9f),
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.height(3.dp))
+                Box(
+                    Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(if (shuffleEnabled) green else Color.Transparent),
+                )
+            }
+        }
         TransportGlyph(
             icon = Res.drawable.ic_player_previous,
             contentDescription = stringResource(Res.string.widget_previous),
             size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
+            touchSize = if (compact) 48.dp else 54.dp,
             heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onPrevious,
             enabled = previousEnabled,
@@ -708,12 +738,11 @@ internal fun TransportRow(
                 CircularProgressIndicator(
                     color = Color.Black,
                     strokeWidth = 3.dp,
-                    modifier = Modifier.size(if (compact) 26.dp else 32.dp),
+                    modifier = Modifier.size(if (compact) 26.dp else 30.dp),
                 )
             }
         } else {
             val circleSize = if (compact) 54.dp else 66.dp
-            val haptics = rememberHaptics()
             Box(
                 modifier = Modifier
                     .size(circleSize)
@@ -730,7 +759,7 @@ internal fun TransportRow(
                     painter = painterResource(if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play),
                     contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                     tint = Color.Black,
-                    modifier = Modifier.size(if (compact) 26.dp else 32.dp),
+                    modifier = Modifier.size(if (compact) 26.dp else 30.dp),
                 )
             }
         }
@@ -738,13 +767,51 @@ internal fun TransportRow(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
             size = skipSize,
-            touchSize = PLAYER_SKIP_TOUCH_SIZE,
+            touchSize = if (compact) 48.dp else 54.dp,
             heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onNext,
             enabled = nextEnabled,
             haptic = Haptic.SkipNext,
             skipMotion = nextMotion,
         )
+        if (onCycleRepeat != null) {
+            val repeatActive = repeatMode != RepeatModes.OFF
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !controlsLocked) {
+                        haptics.play(
+                            when (repeatMode) {
+                                RepeatModes.OFF -> Haptic.ToggleOn
+                                RepeatModes.ONE -> Haptic.ToggleOff
+                                else -> Haptic.Select
+                            },
+                        )
+                        onCycleRepeat()
+                    },
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = if (repeatMode == RepeatModes.ONE) BitChordIcons.QueueRepeatOne else BitChordIcons.QueueRepeat,
+                    contentDescription = when (repeatMode) {
+                        RepeatModes.ONE -> stringResource(Res.string.repeat_one)
+                        RepeatModes.ALL -> stringResource(Res.string.repeat_all)
+                        else -> stringResource(Res.string.repeat_off)
+                    },
+                    tint = if (repeatActive) green else Color.White.copy(alpha = if (controlsLocked) 0.35f else 0.9f),
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.height(3.dp))
+                Box(
+                    Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(if (repeatActive) green else Color.Transparent),
+                )
+            }
+        }
     }
 }
 

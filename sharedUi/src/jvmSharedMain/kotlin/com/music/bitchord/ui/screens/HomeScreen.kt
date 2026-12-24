@@ -188,6 +188,12 @@ fun HomeScreen(
      * feed, which is YouTube's category page rather than the listener's Home.
      */
     homeLayout: HomeLayout = HomeLayout.Default,
+    /** Circular profile avatar shown inline at the left of Spotify's top chip bar. */
+    accountAvatarUrl: String? = null,
+    accountName: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
+    /** Optional Radio pill at the end of the chip bar (since the 3-tab bar hides Radio). */
+    onOpenRadio: (() -> Unit)? = null,
 ) {
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
@@ -213,11 +219,11 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(280.dp)
+                    .height(220.dp)
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            0f to com.music.bitchord.ui.theme.SpotifyPalette.GreenWash.copy(alpha = 0.55f),
-                            0.55f to com.music.bitchord.ui.theme.SpotifyPalette.GreenWash.copy(alpha = 0.14f),
+                            0f to com.music.bitchord.ui.theme.SpotifyPalette.GreenWash.copy(alpha = 0.48f),
+                            0.55f to com.music.bitchord.ui.theme.SpotifyPalette.GreenWash.copy(alpha = 0.12f),
                             1f to Color.Transparent,
                         ),
                     ),
@@ -232,18 +238,22 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            // The heading sits higher than the other tabs' first row: pull the
-            // whole feed up by [HOME_TITLE_LIFT] with it.
-            contentPadding = if (title != null) {
-                PaddingValues(
-                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
-                    bottom = contentPadding.calculateBottomPadding(),
-                )
-            } else {
-                contentPadding
-            },
+            contentPadding = contentPadding,
         ) {
-            if (title != null) {
+            if (onAvatarClick != null || (onChipSelect != null && chips.isNotEmpty()) || onOpenRadio != null) {
+                item(key = "home-chips") {
+                    HomeChipRow(
+                        chips = if (onChipSelect != null) chips else emptyList(),
+                        selected = selectedChip,
+                        onSelect = onChipSelect ?: {},
+                        accountAvatarUrl = accountAvatarUrl,
+                        accountName = accountName,
+                        onAvatarClick = onAvatarClick,
+                        onOpenRadio = onOpenRadio,
+                        replayYear = replayYear,
+                    )
+                }
+            } else if (title != null) {
                 item { HomeTitle(title, replayYear) }
             }
             if (!signedIn && onSignIn != null) {
@@ -255,32 +265,24 @@ fun HomeScreen(
                     )
                 }
             }
-            if (onChipSelect != null && chips.isNotEmpty()) {
-                item(key = "home-chips") {
-                    HomeChipRow(chips, selectedChip, onChipSelect)
-                }
-            }
             // Iconic Spotify 2-column quick-pick grid at the head of Home.
-            if (state is UiState.Success && !chipFeed) {
-                val quickPickShelf = state.data.firstOrNull { it.items.isNotEmpty() }
-                if (quickPickShelf != null && quickPickShelf.items.size >= 4) {
-                    item(key = "spotify-quick-picks") {
-                        SpotifyQuickPickGrid(
-                            items = quickPickShelf.items.take(8),
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                            onItemClick = { item -> onItemClick(item, quickPickShelf.title) },
-                            onItemLongPress = onItemLongPress,
-                        )
-                    }
+            val quickPickShelf = if (state is UiState.Success && !chipFeed) {
+                state.data.firstOrNull { it.items.size >= 4 }
+            } else null
+            if (quickPickShelf != null) {
+                item(key = "spotify-quick-picks") {
+                    SpotifyQuickPickGrid(
+                        items = quickPickShelf.items.take(8),
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        onItemClick = { item -> onItemClick(item, quickPickShelf.title) },
+                        onItemLongPress = onItemLongPress,
+                    )
                 }
             }
             if (state is UiState.Loading && speedDialOn && !chipFeed) {
                 speedDialSkeleton()
             }
-            // Top Picks can paint before the feed lands. Once it has, every
-            // row — Top Picks, moods and shelves alike — is drawn in the
-            // listener's own order by [homeRows].
             if (state !is UiState.Success && onTopPickClick != null && !chipFeed &&
                 homeLayout.isVisible(HomeLayout.TOP_PICKS)
             ) {
@@ -313,11 +315,13 @@ fun HomeScreen(
                     if (chipFeed && state.data.isEmpty()) {
                         item { MessageState(stringResource(Res.string.home_chip_empty)) }
                     }
-                    // A chip's feed is YouTube's category page: the page's own
-                    // rows step aside, and the listener's Home order is not
-                    // imposed on shelves it was never arranged for.
+                    val remainingShelves = if (quickPickShelf != null) {
+                        state.data.filterNot { it === quickPickShelf }
+                    } else {
+                        state.data
+                    }
                     homeRows(
-                        shelves = state.data,
+                        shelves = remainingShelves,
                         layout = if (chipFeed) HomeLayout.Default else homeLayout,
                         topPicks = topPicks,
                         topPicksLoading = topPicksLoading,
@@ -331,7 +335,6 @@ fun HomeScreen(
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
-                        // A chip's feed is YouTube's page, not the listener's Home.
                         speedDialGrid = speedDialOn && !chipFeed,
                     )
                     if (loadingMore) feedMoreSkeleton()
@@ -441,17 +444,74 @@ private fun SpotifyQuickPickGrid(
  * with solid Spotify Green (#1DB954) and black bold label on the active pill.
  */
 @Composable
+internal fun SpotifyProfileAvatar(
+    avatarUrl: String?,
+    name: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val initial = remember(name) {
+        name?.trim()?.firstOrNull()?.uppercaseChar()?.toString() ?: "A"
+    }
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(com.music.bitchord.ui.theme.SpotifyPalette.Green)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!avatarUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = avatarUrl,
+                contentDescription = name ?: "Profile",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = initial,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 14.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+                ),
+                color = Color.Black,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun HomeChipRow(
     chips: List<HomeChip>,
     selected: HomeChip?,
     onSelect: (HomeChip?) -> Unit,
+    accountAvatarUrl: String? = null,
+    accountName: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
+    onOpenRadio: (() -> Unit)? = null,
+    replayYear: ReplayYearBadge? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     LazyRow(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 14.dp),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onAvatarClick != null) {
+            item(key = "home:avatar") {
+                SpotifyProfileAvatar(
+                    avatarUrl = accountAvatarUrl,
+                    name = accountName,
+                    onClick = onAvatarClick,
+                    modifier = Modifier.padding(end = 2.dp),
+                )
+            }
+        }
         item(key = "chip:all") {
             HomeChipItem(
                 title = "All",
@@ -475,6 +535,25 @@ private fun HomeChipRow(
                     onSelect(if (chip == selected) null else chip)
                 },
             )
+        }
+        if (onOpenRadio != null) {
+            item(key = "chip:radio") {
+                HomeChipItem(
+                    title = "Radio",
+                    selected = false,
+                    onClick = {
+                        if (HapticsSettings.enabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onOpenRadio()
+                    },
+                )
+            }
+        }
+        if (replayYear != null) {
+            item(key = "chip:replay") {
+                ReplayYearButton(replayYear, height = 28.dp)
+            }
         }
     }
 }

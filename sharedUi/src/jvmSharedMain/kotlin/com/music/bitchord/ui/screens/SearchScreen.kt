@@ -171,6 +171,9 @@ fun SearchScreen(
     sourceSwitcher: (@Composable () -> Unit)? = null,
     /** Spotify-style colored "Browse all" category grid shown while the query is empty. */
     browseCategories: (@Composable () -> Unit)? = null,
+    accountAvatarUrl: String? = null,
+    accountName: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -218,20 +221,48 @@ fun SearchScreen(
         // the search field sits cleanly below the bar instead of overlapping it.
         Column(modifier = Modifier.padding(top = topPadding)) {
             if (showField) {
-                SearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    onSubmit = onSubmit,
-                    focusRequester = focusRequester,
-                    placeholder = if (searchingLibrary) {
-                        stringResource(Res.string.search_library_hint)
-                    } else if (searchingAddons) {
-                        stringResource(Res.string.search_addons_hint)
-                    } else {
-                        stringResource(Res.string.search_hint)
-                    },
-                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onAvatarClick != null) {
+                        SpotifyProfileAvatar(
+                            avatarUrl = accountAvatarUrl,
+                            name = accountName,
+                            onClick = onAvatarClick,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Text(
+                        text = stringResource(Res.string.search),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+                            fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.music.bitchord.ui.components.LocalSearchFieldLightSurface provides true,
+                ) {
+                    SearchField(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        onSubmit = onSubmit,
+                        focusRequester = focusRequester,
+                        placeholder = if (searchingLibrary) {
+                            stringResource(Res.string.search_library_hint)
+                        } else if (searchingAddons) {
+                            stringResource(Res.string.search_addons_hint)
+                        } else {
+                            "What do you want to listen to?"
+                        },
+                        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 10.dp),
+                    )
+                }
             }
             if (sourceSwitcher != null) {
                 AnimatedVisibility(

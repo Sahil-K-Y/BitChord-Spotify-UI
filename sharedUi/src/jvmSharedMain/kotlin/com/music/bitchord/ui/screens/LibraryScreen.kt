@@ -123,6 +123,9 @@ fun LibraryScreen(
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    accountAvatarUrl: String? = null,
+    accountName: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -145,14 +148,22 @@ fun LibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (onAvatarClick != null) {
+                            SpotifyProfileAvatar(
+                                avatarUrl = accountAvatarUrl,
+                                name = accountName,
+                                onClick = onAvatarClick,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                        }
                         Text(
-                            text = stringResource(Res.string.library),
+                            text = "Your Library",
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
-                                fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp),
                             ),
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.weight(1f),
@@ -561,54 +572,79 @@ data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: Dra
  */
 @Composable
 private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.padding(top = 4.dp, bottom = 22.dp)) {
-        links.forEachIndexed { index, link ->
+    Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
+        links.forEach { link ->
+            val isDownloads = link.item.browseId == "local:downloads"
+            val tileBrush = if (isDownloads) {
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(
+                        com.music.bitchord.ui.theme.SpotifyPalette.LikedGradientStart,
+                        com.music.bitchord.ui.theme.SpotifyPalette.LikedGradientEnd,
+                    ),
+                )
+            } else {
+                null
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp)
                     .clickable { onClick(link.item) }
-                    .padding(horizontal = PAGE_GUTTER),
+                    .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
             ) {
-                if (link.logo != null) {
-                    // A mark, not a glyph: white on dark, black on light, with
-                    // its cut-outs left clear.
-                    Icon(
-                        painter = painterResource(link.logo),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
-                } else {
-                    Icon(
-                        imageVector = link.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(com.music.bitchord.ui.theme.SpotifyPalette.ArtShape)
+                        .let { m ->
+                            if (tileBrush != null) m.background(tileBrush)
+                            else m.background(MaterialTheme.colorScheme.surfaceVariant)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (link.logo != null) {
+                        Icon(
+                            painter = painterResource(link.logo),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = link.icon,
+                            contentDescription = null,
+                            tint = if (isDownloads) Color.White else com.music.bitchord.ui.theme.SpotifyPalette.Green,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
                 }
-                Spacer(Modifier.width(LINK_ICON_GAP))
-                Text(
-                    text = link.item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = link.item.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.W600,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (link.item.subtitle.isNotBlank()) {
+                        Spacer(Modifier.size(2.dp))
+                        Text(
+                            text = link.item.subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 Icon(
                     imageVector = BitChordIcons.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .6f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                     modifier = Modifier.size(20.dp),
-                )
-            }
-            if (index < links.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = PAGE_GUTTER + LINK_ICON_SIZE + LINK_ICON_GAP),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outline,
                 )
             }
         }

@@ -2568,6 +2568,20 @@ private fun BitChordApp(
         top = topBarContentPadding(),
         bottom = if (player.song != null) 210.dp else 140.dp,
     )
+    val spotifyTopPadding = (topBarHeight() - com.music.bitchord.ui.components.TopBarContentHeight)
+        .coerceAtLeast(0.dp) + 6.dp
+    val spotifyListPadding = PaddingValues(
+        top = spotifyTopPadding,
+        bottom = listPadding.calculateBottomPadding(),
+    )
+    val openSpotifyAccount: () -> Unit = {
+        if (signedIn) {
+            viewModel.loadChannels()
+            showAccountSelector = true
+        } else {
+            navigator.push(AppRoute.Settings)
+        }
+    }
 
     // What colour the page currently under the bars is. The fades either end
     // of the screen are flat colour wherever their blur has least to say, so
@@ -3645,7 +3659,7 @@ private fun BitChordApp(
                                     listState = homeListState,
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
-                                    title = stringResource(R.string.listen_now),
+                                    title = null,
                                     signedIn = signedIn,
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                     onItemClick = { item, shelfTitle ->
@@ -3674,28 +3688,29 @@ private fun BitChordApp(
                                     refreshing = MainViewModel.Feed.HOME in refreshing,
                                     onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
                                     pullState = homePull,
-                                    contentPadding = listPadding,
+                                    contentPadding = spotifyListPadding,
                                     onLoadMore = if (selectedHomeChip != null) viewModel::loadMoreHomeChip else viewModel::loadMoreHome,
                                     loadingMore = if (selectedHomeChip != null) homeChipLoadingMore else homeLoadingMore,
                                     chips = homeChips,
                                     selectedChip = selectedHomeChip,
                                     onChipSelect = if (hideHomeChips) null else { chip ->
                                         viewModel.selectHomeChip(chip)
-                                        // The chip row is at the head of the feed; a new feed starts there.
                                         scope.launch { homeListState.scrollToItem(0) }
                                     },
                                     recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
                                     topPicks = topPicks,
                                     topPicksLoading = topPicksLoading,
                                     listenerName = account?.name,
-                                    // Neither shelf is drawn without its callback.
                                     onTopPickClick = openTopPick.takeUnless { hideTopPicks },
                                     onMoodClick = playMood.takeUnless { hideHomeMoods },
                                     onMoodsShowAll = { navigator.push(AppRoute.Moods) },
-                                    // Nothing on Home is seen while the greeting covers it.
                                     artworkMotion = artworkMotion,
                                     replayYear = replayYearBadge,
                                     homeLayout = homeLayout,
+                                    accountAvatarUrl = account?.thumbnailUrl,
+                                    accountName = account?.name,
+                                    onAvatarClick = openSpotifyAccount,
+                                    onOpenRadio = { selectedTab = TAB_RADIO },
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
                                             onShelfLongPress(
@@ -3883,8 +3898,11 @@ private fun BitChordApp(
                                     // gap below it: the field is in the bar (see the bar's
                                     // accessory), so what comes next is the field's own
                                     // suggestions and filters, and a gap reads as a break.
-                                    topPadding = topBarHeight() + 4.dp,
-                                    showField = false,
+                                    topPadding = spotifyTopPadding,
+                                    showField = true,
+                                    accountAvatarUrl = account?.thumbnailUrl,
+                                    accountName = account?.name,
+                                    onAvatarClick = openSpotifyAccount,
                                     // The settings page's own two-state selector, so the
                                     // app has one look for "pick one of these".
                                     sourceSwitcher = {
@@ -4036,9 +4054,12 @@ private fun BitChordApp(
                                     refreshing = MainViewModel.Feed.LIBRARY in refreshing,
                                     onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
                                     pullState = libraryPull,
-                                    contentPadding = listPadding,
+                                    contentPadding = spotifyListPadding,
                                     links = libraryLinks(),
                                     deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                    accountAvatarUrl = account?.thumbnailUrl,
+                                    accountName = account?.name,
+                                    onAvatarClick = openSpotifyAccount,
                                 )
                             }
                         }
@@ -4108,6 +4129,9 @@ private fun BitChordApp(
                                 (header * fadeRamp)).coerceIn(0f, 1f)
                         }
                     }
+                    val spotifyRootTab = route == null && detail == null && selectedMoodGenre == null &&
+                        (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH || selectedTab == TAB_LIBRARY)
+                    if (!spotifyRootTab) {
                     if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
                         BottomFadeScrim(
                             pageColor = chromePageColor,
@@ -4466,6 +4490,7 @@ private fun BitChordApp(
                             }
                         },
                     )
+                    }
 
                     // Drawn before the bars so their own glass reads on top of it.
                     BottomFadeScrim(

@@ -344,36 +344,31 @@ private fun PlayerMeshBackdrop(
     ambient: AutoMixAmbient,
     entry: QueueEntryIdentity?,
 ) {
-    val seed = ambient.incoming?.mesh
-    val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
-    val mix = ambient.mixFor(seed != null)
     val url = imageUrl ?: ambient.incoming?.resolvedUrl
-    val frame = canvasFrame()
-    val mesh = key(entry ?: trackKey, snapKey) { rememberArtworkMesh(url, frame, ART_PX, seed, canvasKey) }
-    val currentSeamTarget by rememberUpdatedState(seamTarget)
-    val seam = remember { Animatable(Snapshot.withoutReadObservation { seamTarget() }, Dp.VectorConverter) }
-    // Glides to a clip's edge as the clip fades in, and is put straight where
-    // the first measure says: nothing should be seen settling as the player opens.
-    LaunchedEffect(seam) {
-        snapshotFlow { currentSeamTarget() }.collectLatest { target ->
-            if (seam.value == 0.dp || target == 0.dp) {
-                seam.snapTo(target)
-            } else {
-                seam.animateTo(target, tween(MESH_SEAM_MOVE_MS, easing = FastOutSlowInEasing))
-            }
-        }
-    }
-    key(snapKey) {
-        ArtworkMeshBackdrop(
-            mesh = mesh,
-            seam = { seam.value },
-            modifier = modifier.graphicsLayer { this.alpha = alpha() },
-            mix = mix,
-            currentIsOutgoing = entry == mix?.outgoing,
-            directSelection = ambient.direct,
-            directStill = ambient.direct != null && frame == null,
+    val palette = com.music.bitchord.ui.theme.rememberArtworkPalette(
+        imageUrl = url,
+        dark = true,
+        artPx = ART_PX,
+    )
+    // Blend the dominant wash slightly richer at top and settle cleanly into
+    // Spotify charcoal (#121212) behind the controls.
+    val topColor = androidx.compose.ui.graphics.lerp(palette.wash, palette.accent, 0.22f)
+    val midColor = androidx.compose.ui.graphics.lerp(palette.background, com.music.bitchord.ui.theme.SpotifyPalette.Base, 0.55f)
+    val baseColor = com.music.bitchord.ui.theme.SpotifyPalette.Base
+    val gradient = remember(topColor, midColor, baseColor) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to topColor,
+            0.48f to midColor,
+            0.84f to baseColor,
+            1f to baseColor,
         )
     }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { this.alpha = alpha() }
+            .background(gradient),
+    )
 }
 
 /** The legacy theme's backdrop, in a scope of its own for the same reason. */
@@ -4716,6 +4711,11 @@ fun NowPlayingScreen(
                                 (!lyricsOpen || lyricsControlsOpen) &&
                                 (!queueOpen || queueControlsOpen) &&
                                 (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                            shuffleEnabled = shuffleEnabled,
+                            repeatMode = repeatMode,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat,
+                            controlsLocked = controlsLocked,
                         )
                     }
                     if (!hideVolumeBar) {

@@ -26,6 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -193,10 +199,24 @@ fun FloatingBottomBar(
     val barBrush = remember(barBgColor) {
         Brush.verticalGradient(
             0f to barBgColor.copy(alpha = 0.0f),
-            0.22f to barBgColor.copy(alpha = 0.86f),
-            0.55f to barBgColor.copy(alpha = 0.96f),
+            0.26f to barBgColor.copy(alpha = 0.88f),
+            0.55f to barBgColor.copy(alpha = 0.97f),
             1f to barBgColor,
         )
+    }
+    // Authentic Spotify 3-tab bar mapping cleanly onto BitChord's existing tab indices
+    // (0=Home, 1=Explore, 2=Radio, 3=Library, 4=Search).
+    val spotifyTabs = remember(tabs) {
+        listOfNotNull(
+            tabs.getOrNull(0)?.let { Triple(0, "Home", it.icon) },
+            tabs.getOrNull(4)?.let { Triple(4, "Search", it.icon) },
+            tabs.getOrNull(3)?.let { Triple(3, "Your Library", it.icon) },
+        ).ifEmpty { tabs.mapIndexed { i, t -> Triple(i, t.label, t.icon) } }
+    }
+    val visualSelected = when (selectedIndex) {
+        1 -> 4 // Explore belongs under Search
+        2 -> 0 // Radio belongs under Home
+        else -> selectedIndex
     }
 
     Box(
@@ -204,22 +224,31 @@ fun FloatingBottomBar(
             .fillMaxWidth()
             .background(barBrush)
             .windowInsetsPadding(floatingBarInsets)
-            .padding(top = 6.dp, bottom = 6.dp),
+            .padding(top = 10.dp, bottom = 6.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabs.forEachIndexed { index, tab ->
+            spotifyTabs.forEach { (tabIndex, label, fallbackIcon) ->
+                val isSelected = tabIndex == visualSelected
+                val icon = when (tabIndex) {
+                    0 -> if (isSelected) androidx.compose.material.icons.Icons.Rounded.Home
+                    else androidx.compose.material.icons.Icons.Outlined.Home
+                    4 -> androidx.compose.material.icons.Icons.Rounded.Search
+                    3 -> if (isSelected) androidx.compose.material.icons.Icons.Rounded.LibraryMusic
+                    else androidx.compose.material.icons.Icons.Outlined.LibraryMusic
+                    else -> fallbackIcon
+                }
                 BottomBarItem(
-                    tab = tab,
-                    selected = index == selectedIndex,
+                    tab = BottomTab(label, icon),
+                    selected = isSelected,
                     selectedTint = if (useDarkChrome) Color.White else SpotifyPalette.Base,
                     unselectedTint = if (useDarkChrome) SpotifyPalette.Subtext else Color(0xFF6A6A6A),
-                    onClick = { onTabSelected(index) },
+                    onClick = { onTabSelected(tabIndex) },
                     onActiveTabTap = onActiveTabTap,
                     haptics = haptics,
                     modifier = Modifier.weight(1f),
@@ -241,13 +270,13 @@ private fun BottomBarItem(
     modifier: Modifier = Modifier,
 ) {
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.04f else 1f,
+        targetValue = if (selected) 1.05f else 1f,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
         label = "tabScale",
     )
     val tint by animateColorAsState(
         targetValue = if (selected) selectedTint else unselectedTint,
-        animationSpec = tween(160),
+        animationSpec = tween(140),
         label = "tabTint",
     )
 
@@ -265,14 +294,14 @@ private fun BottomBarItem(
                 }
                 onClick()
             }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
     ) {
         Icon(
             imageVector = tab.icon,
             contentDescription = tab.label,
             tint = tint,
             modifier = Modifier
-                .size(24.dp)
+                .size(26.dp)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -282,9 +311,9 @@ private fun BottomBarItem(
         Text(
             text = tab.label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.W700 else androidx.compose.ui.text.font.FontWeight.W500,
-                letterSpacing = 0.1.sp,
+                letterSpacing = 0.sp,
             ),
             color = tint,
             maxLines = 1,
