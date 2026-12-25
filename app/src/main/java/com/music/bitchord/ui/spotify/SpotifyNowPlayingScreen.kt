@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -144,6 +145,7 @@ fun SpotifyNowPlayingScreen(
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var showFullLyrics by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showAod by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
     val posMs = position.positionMs
@@ -441,6 +443,14 @@ fun SpotifyNowPlayingScreen(
                     )
                 }
                 Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showAod = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.DarkMode,
+                        contentDescription = "AOD mode",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
                 IconButton(onClick = shareTrack, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = Icons.Outlined.Share,
@@ -623,6 +633,17 @@ fun SpotifyNowPlayingScreen(
                 )
             }
         }
+    }
+
+    if (showAod) {
+        AodScreen(
+            song = song,
+            isPlaying = isPlaying,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onDismiss = { showAod = false },
+        )
     }
 
     if (showQueueSheet) {
