@@ -189,14 +189,7 @@ fun SpotifyHomeScreen(
                 when (state) {
                     is UiState.Loading -> {
                         item(key = "sp-home-loading") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(260.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(color = SpotifyTokens.Green, strokeWidth = 2.5.dp)
-                            }
+                            LoadingSkeleton()
                         }
                     }
                     is UiState.Error -> {

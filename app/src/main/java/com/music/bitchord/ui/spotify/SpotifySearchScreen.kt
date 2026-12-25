@@ -358,9 +358,7 @@ fun SpotifySearchScreen(
                 when (results) {
                     is UiState.Loading -> {
                         item {
-                            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = SpotifyTokens.Green, strokeWidth = 2.5.dp)
-                            }
+                            LoadingSkeleton()
                         }
                     }
                     is UiState.Error -> {

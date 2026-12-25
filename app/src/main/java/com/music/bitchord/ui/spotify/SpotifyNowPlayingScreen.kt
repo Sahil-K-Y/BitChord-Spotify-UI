@@ -9,7 +9,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +74,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -146,7 +144,6 @@ fun SpotifyNowPlayingScreen(
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var showFullLyrics by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
-    var artSwipe by remember { mutableFloatStateOf(0f) }
 
     val scrollState = rememberScrollState()
     val posMs = position.positionMs
@@ -252,17 +249,12 @@ fun SpotifyNowPlayingScreen(
                     .padding(horizontal = 4.dp)
                     .aspectRatio(1f)
                     .shadow(24.dp, RoundedCornerShape(8.dp))
-                    .pointerInput(song.videoId) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { artSwipe = 0f },
-                            onDragEnd = {
-                                if (artSwipe < -110f) onNext()
-                                else if (artSwipe > 110f) onPrevious()
-                                artSwipe = 0f
-                            },
-                            onHorizontalDrag = { _, delta -> artSwipe += delta },
-                        )
-                    },
+                    .trackGestures(
+                        key = song.videoId,
+                        onNext = onNext,
+                        onPrevious = onPrevious,
+                        onDoubleTap = { if (likeStatus != LikeStatus.LIKE) onToggleLike() },
+                    ),
             ) {
                 SpotifyArtwork(
                     url = song.thumbnailUrl,
