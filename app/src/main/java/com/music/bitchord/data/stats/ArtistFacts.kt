@@ -355,11 +355,11 @@ object ArtistFacts {
         val cardAt: Long = 0L,
     )
 
-    private const val TAG = "BitChordArtists"
+    private const val TAG = "SpotifyArtists"
     private const val FILE_NAME = "artist_facts.json"
-    /** MusicBrainz asks for an application name, version and a way to reach its author. */
+    /** MusicBrainz asks for an application name and version. */
     private const val USER_AGENT =
-        "BitChord/${BuildConfig.VERSION_NAME} ( https://github.com/kushagrasinghx/BitChord )"
+        "Spotify/${BuildConfig.VERSION_NAME} ( Android )"
     private const val SEARCH_LIMIT = 5
     private const val MAX_NAME_LENGTH = 120
     private const val MAX_GENRES_PER_ARTIST = 2

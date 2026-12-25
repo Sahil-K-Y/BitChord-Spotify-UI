@@ -49,8 +49,7 @@ object AutomixModels {
      * below, so new weights need a new app version, not just new assets. On
      * disk they keep the plain names.
      */
-    private const val RELEASE_URL =
-        "https://github.com/kushagrasinghx/BitChord/releases/latest/download/model_"
+    private const val RELEASE_URL = ""
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
@@ -240,6 +239,7 @@ object AutomixModels {
     }
 
     private fun fetch(model: Model, progress: (Long) -> Unit) {
+        if (RELEASE_URL.isBlank()) throw IOException("Remote model downloads disabled")
         val target = fileFor(model) ?: return
         val part = File(target.parentFile, "${model.fileName}.part")
         val url = RELEASE_URL + model.fileName
