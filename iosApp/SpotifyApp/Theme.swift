@@ -6,8 +6,8 @@ enum SpotifyTheme {
     static let surface = Color(hex: 0x181818)
     static let surfaceElevated = Color(hex: 0x282828)
     static let surfaceHighlight = Color(hex: 0x333333)
-    static let green = Color(hex: 0x1DB954)
-    static let greenBright = Color(hex: 0x1ED760)
+    static let green = Color(hex: 0x8B5CF6)
+    static let greenBright = Color(hex: 0xA78BFA)
     static let greenWash = Color(hex: 0x164E2D)
     static let textPrimary = Color.white
     static let textSecondary = Color(hex: 0xB3B3B3)

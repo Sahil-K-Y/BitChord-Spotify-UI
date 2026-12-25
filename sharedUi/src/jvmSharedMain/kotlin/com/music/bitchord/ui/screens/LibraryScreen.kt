@@ -582,7 +582,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                 )
                 id == "local:all" -> listOf(Color(0xFF045143), Color(0xFF009D74))
                 id == "local:cache" -> listOf(Color(0xFF943615), Color(0xFFF89B3E))
-                id == "app:spotify" -> listOf(Color(0xFF124D27), com.music.bitchord.ui.theme.SpotifyPalette.Green)
+                id == "app:spotify" -> listOf(Color(0xFF3B1F7A), com.music.bitchord.ui.theme.SpotifyPalette.Green)
                 else -> listOf(Color(0xFF2E3757), Color(0xFF7464AC))
             }
             val tileBrush = androidx.compose.ui.graphics.Brush.linearGradient(colors = gradientColors)

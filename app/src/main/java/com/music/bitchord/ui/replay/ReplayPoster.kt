@@ -403,7 +403,7 @@ private fun drawHeader(
         "Replay · $label"
     }
     canvas.drawText(title, MARGIN, 132f, type.heading(46f, 0xFFFFFFFF.toInt()))
-    val brand = type.heading(36f, 0xFF1DB954.toInt()).apply {
+    val brand = type.heading(36f, 0xFF8B5CF6.toInt()).apply {
         textAlign = Paint.Align.RIGHT
     }
     canvas.drawText("Spotify", POSTER_W - MARGIN, 132f, brand)
@@ -789,7 +789,7 @@ private const val CARD_ROWS = 5
 private const val COLUMN_GAP = 36f
 private const val ROW_HEIGHT = 116f
 private const val ART = 84f
-private const val ACCENT = 0xFF1DB954.toInt()
+private const val ACCENT = 0xFF8B5CF6.toInt()
 
 private const val POSTER_ROWS = 5
 private const val POSTER_ALBUMS = 3

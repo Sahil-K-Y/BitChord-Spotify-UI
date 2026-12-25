@@ -145,7 +145,7 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "com.ankush.spotify"
-            resValue("string", "app_name", "Spotify")
+            resValue("string", "app_name", "Sky Beats")
         }
         create("prod") {
             dimension = "env"

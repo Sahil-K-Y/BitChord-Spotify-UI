@@ -59,7 +59,7 @@ import kotlin.math.min
 /**
  * Design tokens matched directly to Spotify's Encore mobile design system:
  * near-black neutral surfaces, album-art-driven accents, pill chips/buttons,
- * 4dp artwork corners, and functional Spotify Green (#1ED760).
+ * 4dp artwork corners, and functional Spotify Green (#A78BFA).
  */
 internal object SpotifyTokens {
     val Bg = Color(0xFF121212)
@@ -67,8 +67,8 @@ internal object SpotifyTokens {
     val Sheet = Color(0xFF1F1F1F)
     val Card = Color(0xFF282828)
     val CardActive = Color(0xFF333333)
-    val Green = Color(0xFF1ED760)
-    val GreenDeep = Color(0xFF1DB954)
+    val Green = Color(0xFFA78BFA)
+    val GreenDeep = Color(0xFF8B5CF6)
     val TextPrimary = Color.White
     val TextSecondary = Color(0xFFB3B3B3)
     val Divider = Color.White.opacity(0.08f)
@@ -94,7 +94,7 @@ internal object SpotifyTokens {
         listOf(Color(0xFF2E3757), Color(0xFF7464AC)),
     )
     val RadioGradient = Brush.linearGradient(
-        listOf(Color(0xFF124D27), Color(0xFF1ED760)),
+        listOf(Color(0xFF3B1F7A), Color(0xFFA78BFA)),
     )
 }
 

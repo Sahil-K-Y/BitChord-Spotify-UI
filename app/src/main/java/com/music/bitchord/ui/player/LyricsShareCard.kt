@@ -254,7 +254,7 @@ private fun layoutStory(
         baseline += lineH
         val brand = type.body(28f, 0xCCFFFFFF.toInt(), bold = true)
         val dotRadius = 8f
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1DB954.toInt() }
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8B5CF6.toInt() }
         canvas.drawCircle(textX + dotRadius, baseline - dotRadius - 2f, dotRadius, dotPaint)
         canvas.drawText(BRAND, textX + dotRadius * 2f + 10f, baseline, brand)
     }

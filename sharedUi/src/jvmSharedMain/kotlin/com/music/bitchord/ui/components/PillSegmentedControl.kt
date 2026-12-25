@@ -208,7 +208,7 @@ private val PillShape = androidx.compose.foundation.shape.CircleShape
 private val TRACK_FILL = Color(0xFF242424)
 private const val DARK_TRACK_ALPHA = 1f
 private const val LIGHT_TRACK_ALPHA = 1f
-private val DARK_PILL = Color(0xFF1DB954)
+private val DARK_PILL = Color(0xFF8B5CF6)
 
 private val TRACK_PADDING = 4.dp
 /** Air either side of a label: past this a segment reads as a word, not a cramped tab. */

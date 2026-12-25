@@ -13,13 +13,13 @@ import androidx.compose.ui.unit.dp
  */
 object SpotifyPalette {
     /** Primary signature accent (Play buttons, active track titles, liked badges, active chips). */
-    val Green = Color(0xFF1DB954)
+    val Green = Color(0xFF8B5CF6)
 
     /** Slightly brighter hover / pressed green highlight. */
-    val GreenBright = Color(0xFF1ED760)
+    val GreenBright = Color(0xFFA78BFA)
 
     /** Deeper green tint used for ambient Home top washes fading into [Base]. */
-    val GreenWash = Color(0xFF124D27)
+    val GreenWash = Color(0xFF3B1F7A)
 
     /** True black chrome reserved for the docked bottom navigation bar and deep scrims. */
     val ChromeBlack = Color(0xFF000000)
