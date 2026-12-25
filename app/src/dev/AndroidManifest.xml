@@ -3,6 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:label="Sky Beats"
+        android:label="Spotify"
         tools:replace="android:label" />
 </manifest>
