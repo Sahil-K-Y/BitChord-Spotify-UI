@@ -95,6 +95,7 @@ fun SpotifyProfileDrawer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .pressScale()
                         .clickable { onDismiss(); onOpenAccountOrSignIn() }
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -170,6 +171,7 @@ private fun DrawerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale()
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,

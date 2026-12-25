@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.theme
 
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.ExperimentalTextApi
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +78,22 @@ val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_heavy, FontWeight.W800),
 )
 
+@OptIn(ExperimentalTextApi::class)
+private fun figtree(weight: FontWeight) = Font(
+    R.font.figtree,
+    weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
+/** Figtree (SIL OFL), one variable file drawn at each weight the app uses. */
+val Figtree = FontFamily(
+    figtree(FontWeight.W400),
+    figtree(FontWeight.W500),
+    figtree(FontWeight.W600),
+    figtree(FontWeight.W700),
+    figtree(FontWeight.W800),
+)
+
 private val BitChordTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 32.sp, letterSpacing = (-0.6).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 26.sp, letterSpacing = (-0.5).sp),
@@ -87,7 +105,7 @@ private val BitChordTypography = Typography(
     labelLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 13.sp, letterSpacing = 0.sp),
     labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp, letterSpacing = 0.1.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.15.sp),
-).withFamily(SFProDisplay)
+).withFamily(Figtree)
 
 /**
  * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every

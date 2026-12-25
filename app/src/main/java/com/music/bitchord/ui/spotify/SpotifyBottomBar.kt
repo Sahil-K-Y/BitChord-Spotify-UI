@@ -101,6 +101,7 @@ fun SpotifyMiniPlayer(
             .padding(horizontal = 8.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(containerColor)
+            .pressScale()
             .clickable(onClick = onExpand)
             .pointerInput(song.videoId) {
                 detectHorizontalDragGestures(
@@ -172,12 +173,14 @@ fun SpotifyMiniPlayer(
                             modifier = Modifier.size(20.dp),
                         )
                     } else {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp),
-                        )
+                        AnimatedPlayIcon(isPlaying) { playing ->
+                            Icon(
+                                imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (playing) "Pause" else "Play",
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -377,6 +380,7 @@ private fun CreateRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
+            .pressScale()
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

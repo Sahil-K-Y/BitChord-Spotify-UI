@@ -104,6 +104,7 @@ fun SpotifySettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .pressScale()
                         .clickable(onClick = onSignInOrOut)
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -218,6 +219,7 @@ private fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

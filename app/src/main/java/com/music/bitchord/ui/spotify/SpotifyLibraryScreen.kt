@@ -233,6 +233,7 @@ fun SpotifyLibraryScreen(
                     modifier = Modifier
                         .clip(SpotifyTokens.PillShape)
                         .background(if (selected) SpotifyTokens.Green else SpotifyTokens.Card)
+                        .pressScale()
                         .clickable { activeFilter = chip }
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                 ) {
@@ -256,6 +257,7 @@ fun SpotifyLibraryScreen(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
+                    .pressScale()
                     .clickable { sortAlpha = !sortAlpha }
                     .padding(vertical = 6.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -317,6 +319,7 @@ fun SpotifyLibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .pressScale()
                             .combinedClickable(
                                 onClick = { onItemClick(entry.item) },
                                 onLongClick = { onItemLongPress(entry.item) },

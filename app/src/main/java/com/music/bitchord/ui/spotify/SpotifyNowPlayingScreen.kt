@@ -210,6 +210,7 @@ fun SpotifyNowPlayingScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .pressScale()
                         .clickable(onClick = onOpenPlaybackSource)
                         .padding(horizontal = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -390,18 +391,21 @@ fun SpotifyNowPlayingScreen(
                         .size(64.dp)
                         .clip(CircleShape)
                         .background(Color.White)
+                        .pressScale()
                         .clickable(onClick = onPlayPause),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(color = Color.Black, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
                     } else {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.Black,
-                            modifier = Modifier.size(36.dp),
-                        )
+                        AnimatedPlayIcon(isPlaying) { playing ->
+                            Icon(
+                                imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (playing) "Pause" else "Play",
+                                tint = Color.Black,
+                                modifier = Modifier.size(36.dp),
+                            )
+                        }
                     }
                 }
                 IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
@@ -477,6 +481,7 @@ fun SpotifyNowPlayingScreen(
                         .fillMaxWidth()
                         .clip(SpotifyTokens.LyricsCardShape)
                         .background(lyricsCardColor)
+                        .pressScale()
                         .clickable { showFullLyrics = true }
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -527,6 +532,7 @@ fun SpotifyNowPlayingScreen(
                     .fillMaxWidth()
                     .clip(SpotifyTokens.LyricsCardShape)
                     .background(SpotifyTokens.Sheet)
+                    .pressScale()
                     .clickable { onOpenArtist(song.artistId, song.artist) },
             ) {
                 Box(
@@ -663,6 +669,7 @@ fun SpotifyNowPlayingScreen(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.W600,
                         modifier = Modifier
+                            .pressScale()
                             .clickable {
                                 onClearQueue()
                                 showQueueSheet = false
@@ -677,6 +684,7 @@ fun SpotifyNowPlayingScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .pressScale()
                                 .clickable {
                                     onJumpToQueueIndex(idx)
                                     showQueueSheet = false
@@ -723,6 +731,7 @@ private fun CreditRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale()
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -822,15 +831,18 @@ private fun FullscreenSpotifyLyrics(
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(Color.White)
+                    .pressScale()
                     .clickable(onClick = onPlayPause),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = Color.Black,
-                    modifier = Modifier.size(32.dp),
-                )
+                AnimatedPlayIcon(isPlaying) { playing ->
+                    Icon(
+                        imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (playing) "Pause" else "Play",
+                        tint = Color.Black,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
             }
         }
     }

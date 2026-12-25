@@ -223,6 +223,7 @@ fun SpotifyHomeScreen(
                                     modifier = Modifier
                                         .clip(SpotifyTokens.PillShape)
                                         .background(Color.White)
+                                        .pressScale()
                                         .clickable(onClick = onRetry)
                                         .padding(horizontal = 24.dp, vertical = 10.dp),
                                 ) {
@@ -273,6 +274,7 @@ fun SpotifyHomeScreen(
                                         .padding(horizontal = SpotifyTokens.Gutter)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(SpotifyTokens.Elevated)
+                                        .pressScale()
                                         .clickable(onClick = onSignIn)
                                         .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -347,6 +349,7 @@ private fun HomePillChip(
         modifier = Modifier
             .clip(SpotifyTokens.PillShape)
             .background(if (selected) SpotifyTokens.Green else SpotifyTokens.Card)
+            .pressScale()
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
@@ -375,6 +378,7 @@ private fun QuickPickTile(
             .height(56.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(SpotifyTokens.Card.copy(alpha = 0.92f))
+            .pressScale()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -434,6 +438,7 @@ private fun SpotifyShelfSection(
                 Column(
                     modifier = Modifier
                         .width(150.dp)
+                        .pressScale()
                         .combinedClickable(
                             onClick = { onItemClick(item) },
                             onLongClick = { onItemLongPress(item) },

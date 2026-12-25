@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.spotify
 
+import androidx.compose.animation.animateColorAsState
 import android.graphics.Bitmap
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -137,7 +138,8 @@ internal fun rememberDominantColor(
             color = extracted
         }
     }
-    return color
+    val animated by animateColorAsState(color, tween(600), label = "artColor")
+    return animated
 }
 
 private fun sampleMutedColor(bitmap: Bitmap): Color {
@@ -187,6 +189,7 @@ internal fun SpotifyAvatar(
             .clip(CircleShape)
             .background(SpotifyTokens.GreenDeep)
             .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .pressScale()
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

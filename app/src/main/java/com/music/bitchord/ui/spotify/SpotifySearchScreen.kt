@@ -226,6 +226,7 @@ fun SpotifySearchScreen(
                         modifier = Modifier
                             .clip(SpotifyTokens.PillShape)
                             .background(if (selected) SpotifyTokens.Green else SpotifyTokens.Card)
+                            .pressScale()
                             .clickable { onFilterChange(item) }
                             .padding(horizontal = 14.dp, vertical = 7.dp),
                     ) {
@@ -269,6 +270,7 @@ fun SpotifySearchScreen(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.W600,
                                 modifier = Modifier
+                                    .pressScale()
                                     .clickable(onClick = onHistoryClear)
                                     .padding(vertical = 4.dp, horizontal = 6.dp),
                             )
@@ -278,6 +280,7 @@ fun SpotifySearchScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .pressScale()
                                 .clickable { onHistoryClick(entity) }
                                 .padding(horizontal = SpotifyTokens.Gutter, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -400,6 +403,7 @@ fun SpotifySearchScreen(
                                     is SearchResult.Browse -> Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .pressScale()
                                             .clickable { onBrowseClick(result.item) }
                                             .padding(horizontal = SpotifyTokens.Gutter, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -454,6 +458,7 @@ private fun SearchSongRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale()
             .clickable(onClick = onClick)
             .padding(start = SpotifyTokens.Gutter, end = 6.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -508,6 +513,7 @@ private fun BrowseCategoryCard(
             .height(98.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(tile.color)
+            .pressScale()
             .clickable(onClick = onClick),
     ) {
         Text(
