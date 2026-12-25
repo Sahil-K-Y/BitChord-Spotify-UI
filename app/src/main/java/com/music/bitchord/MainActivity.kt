@@ -210,6 +210,15 @@ import com.music.bitchord.ui.screens.SourcesScreen
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
+import com.music.bitchord.ui.spotify.SpotifyBottomNavBar
+import com.music.bitchord.ui.spotify.SpotifyCreateSheet
+import com.music.bitchord.ui.spotify.SpotifyHomeScreen
+import com.music.bitchord.ui.spotify.SpotifyLibraryScreen as AuthenticSpotifyLibraryScreen
+import com.music.bitchord.ui.spotify.SpotifyMiniPlayer
+import com.music.bitchord.ui.spotify.SpotifyNowPlayingScreen
+import com.music.bitchord.ui.spotify.SpotifyProfileDrawer
+import com.music.bitchord.ui.spotify.SpotifySearchScreen
+import com.music.bitchord.ui.spotify.SpotifySettingsScreen
 import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LinkRequest
@@ -620,6 +629,8 @@ private fun BitChordApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
+    var showSpotifyDrawer by remember { mutableStateOf(false) }
+    var showSpotifyCreate by remember { mutableStateOf(false) }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -2583,7 +2594,7 @@ private fun BitChordApp(
         .coerceAtLeast(0.dp) + 6.dp
     val spotifyListPadding = PaddingValues(
         top = spotifyTopPadding,
-        bottom = listPadding.calculateBottomPadding(),
+        bottom = if (player.song != null) 148.dp else 90.dp,
     )
     val openSpotifyAccount: () -> Unit = {
         if (signedIn) {
@@ -2720,90 +2731,34 @@ private fun BitChordApp(
                         it.memberId == playback.startedBy
                     }?.displayName?.takeIf(String::isNotBlank)
             }
-        NowPlayingScreen(
+        SpotifyNowPlayingScreen(
             song = displayedSong,
-            playedBy = playedBy,
-            accountName = account?.name,
-            windowWidth = windowWidth,
-            windowHeight = windowHeight,
-            // A canvas under the ⋯ menu holds still. Asked, not passed — see
-            // the parameter.
-            menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
-            onLiveCanvasChanged = { playerLiveCanvas = it },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
             position = player.position,
             durationMs = player.durationMs,
-            audioVersionSwitching = switchingAudioVersion,
-            qualityUpgraded = player.isQualityUpgraded,
-            onPlayPause = {
-                togglePlayPause()
-            },
+            queue = player.queue,
+            queueIndex = player.queueIndex,
+            repeatMode = player.repeatMode,
+            shuffleEnabled = shuffleEnabled,
+            likeStatus = likeStatusOf(song),
+            lyrics = lyrics,
+            onClose = dismissPlayer,
+            onPlayPause = { togglePlayPause() },
             onNext = { controller?.seekToNextMediaItem() },
             onPrevious = { controller?.seekToPrevious() },
-            previousRestarts = {
-                controller?.let {
-                    it.currentPosition > it.maxSeekToPreviousPosition || !it.hasPreviousMediaItem()
-                } ?: true
-            },
-            currentPlaybackSong = { controller?.currentMediaItem?.toSong() },
-            onBlockedControl = showHostOnlyNotice,
             onSeekFraction = { fraction ->
-                controller?.let { player ->
-                    // Read at the moment of the seek, not from the
-                    // polled snapshot the screen draws with: a track
-                    // change updates the current item before it updates
-                    // the duration, so a fraction dropped seconds after
-                    // a transition would otherwise be scaled by the
-                    // previous song's length.
-                    val duration = player.duration
+                controller?.let { active ->
+                    val duration = active.duration
                     if (duration > 0) {
-                        player.seekTo(
+                        active.seekTo(
                             (fraction * duration).toLong()
                                 .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
                         )
                     }
                 }
             },
-            onSeek = { target ->
-                controller?.let { player ->
-                    // Clamped here rather than at each caller because
-                    // not every caller can clamp. The scrubber's target
-                    // is a fraction of the duration and cannot overrun,
-                    // but a tapped lyric line seeks to a timestamp from
-                    // whichever transcription matched on title, artist
-                    // and duration — and a match against a slightly
-                    // longer master puts every line late, so a tap near
-                    // the end asks for a position past the end of this
-                    // stream. Media3 answers that by clamping to the
-                    // final millisecond, which ends the track and starts
-                    // the next one: tapping the last line of a song
-                    // skipped it.
-                    val duration = player.duration
-                    player.seekTo(
-                        if (duration > 0) {
-                            target.coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
-                        } else {
-                            target.coerceAtLeast(0L)
-                        },
-                    )
-                }
-            },
-            queue = player.queue,
-            queueIndex = player.queueIndex,
-            hasPrevious = player.hasPrevious,
-            hasNext = player.hasNext,
-            repeatMode = player.repeatMode,
-            queueRepeatMode = player.queueRepeatMode,
-            queuePresentationPending = player.queuePresentationPending,
-            shuffleEnabled = shuffleEnabled,
-            autoplayEnabled = autoplayEnabled,
-            signedIn = signedIn,
-            likeStatus = likeStatusOf(song),
             onToggleLike = { toggleLikeOf(song) },
-            // The service owns both the queue and the Shuffle state. Keeping
-            // the toggle on that side prevents the UI from changing the icon
-            // before its asynchronous reorder command has actually landed.
             onToggleShuffle = { if (!refusedByHost()) controller?.toggleShuffle() },
             onCycleRepeat = {
                 controller?.let {
@@ -2812,50 +2767,18 @@ private fun BitChordApp(
                         Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                         else -> Player.REPEAT_MODE_OFF
                     }
-                    // Persist the new repeat mode so it survives app restarts.
                     AppSettings.setRepeatMode(next)
-                    // Nothing else to do here: PlaybackService watches the
-                    // repeat mode itself and takes AutoPlay's tracks out of
-                    // the queue for the duration of repeat-all — and, unlike
-                    // this screen, is still around to put them back when the
-                    // loop ends.
                     it.repeatMode = next
                 }
             },
-            onToggleAutoplay = {
-                // PlaybackService owns the setting and queue extension so
-                // this path and the notification use exactly one loader.
-                if (!refusedByHost()) controller?.toggleAutoplay()
-            },
-            queueAutoMixControl = { pillModifier ->
-                val autoMix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-                val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
-                QueueAutoMixPill(
-                    checked = autoMix,
-                    enabled = !bitPerfectReady,
-                    onToggle = {
-                        if (!BitPerfectOutput.ready.value) {
-                            AppSettings.setSmartFadeEnabled(!AppSettings.smartFadeEnabled.value)
-                        }
-                    },
-                    modifier = pillModifier,
-                )
-            },
-            onJumpTo = { index ->
+            onJumpToQueueIndex = { index ->
                 controller?.let { c ->
-                    // The session applies the jump plan to its own player (see
-                    // its seekTo override); editing the queue from here would
-                    // round-trip every item through the controller and lose
-                    // their bounded-window metadata.
                     val historySong = player.queue.getOrNull(index)
                         ?.takeIf { index < c.currentMediaItemIndex }
                     if (historySong == null) {
                         c.seekTo(index, 0L)
                         c.play()
                     } else {
-                        // A history row plays again at the playhead, so what was
-                        // played after it stays history rather than coming back
-                        // as upcoming. The seek is the service's fallback.
                         scope.launch {
                             if (!c.replayFromHistory(index, historySong)) c.seekTo(index, 0L)
                             c.play()
@@ -2863,59 +2786,19 @@ private fun BitChordApp(
                     }
                 }
             },
-            onRemoveFromQueue = { index ->
-                val queueSong = player.queue.getOrNull(index)
-                val c = controller
-                if (c != null && queueSong != null) scope.launch { c.removeQueueItemWithUndo(index, queueSong) }
+            onClearQueue = {
+                controller?.let { c ->
+                    scope.launch { c.clearUserQueueWithUndo() }
+                }
             },
-            onQueueSwipeToQueue = { index, queueSong -> controller?.moveQueueEntryToUser(index, queueSong) ?: false },
-            onQueueBulkAction = performQueueBulkAction,
-            onQueueRemoveEntries = { entries ->
-                controller?.removeQueueEntriesWithUndo(entries)
-                Unit
-            },
-            onQueueAddAllToPlaylist = { songs ->
-                scope.launch { performQueueBulkAction(songs, QueueBulkAction.PLAYLIST) }
-            },
-            queueUndoNotice = { queueHaze ->
-                QueueActionNoticeHost(
-                    notice = queueUndoNotice,
-                    hazeState = queueHaze,
-                    modifier = Modifier.navigationBarsPadding(),
-                    actionLabel = stringResource(R.string.queue_undo_action),
-                    onAction = {
-                        val token = queueUndo?.token
-                        val c = controller
-                        if (c != null && token != null) scope.launch { c.undoQueueEdit(token) }
-                    },
-                )
-            },
-            onMoveInQueue = { from, to -> controller?.moveMediaItem(from, to) },
-            onQueueDragActiveChange = { active -> controller?.setQueueDragActive(active) },
-            onQueueSongMenu = { _, queueSong ->
-                menuFromQueue = true
-                menuFromPlayer = true
-                songMenuOrigin = LongPressOrigin.consume()
-                songMenuAnchor = MenuAnchor.consume()
-                songActions = queueSong
-                if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
-            },
-            // The enriched copy, not player.song — otherwise the menu
-            // hides the album and artist rows even once their browse
-            // ids have been resolved.
-            onClose = dismissPlayer,
             onOpenMenu = {
                 menuFromQueue = false
                 menuFromPlayer = true
                 songMenuOrigin = null
                 songMenuAnchor = MenuAnchor.consume()
                 songActions = song
-                // Taken on the frame the menu opens on, which is long anyway,
-                // rather than on one of its spring's.
                 if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
             },
-            // Pushed over whatever page is under the player, so back from it
-            // returns there.
             onOpenAlbum = { id ->
                 dismissPlayer()
                 viewModel.openDetail(
@@ -2926,15 +2809,6 @@ private fun BitChordApp(
                     BrowseType.ALBUM,
                 )
             },
-            // A credit with a channel id opens that channel straight away.
-            // YouTube does not give one to every credited artist - on a two-artist
-            // track it linked only the first, and neither the byline nor the
-            // album header had the second - so the rest go by name, through a
-            // lookup that opens a page only when the answer is that name
-            // exactly. Otherwise nothing opens, which beats opening a stranger.
-            //
-            // No artwork: this track's cover isn't the artist's
-            // picture, and the page fills its own in once loaded.
             onOpenArtist = { id, name ->
                 dismissPlayer()
                 if (id != null) {
@@ -2973,8 +2847,6 @@ private fun BitChordApp(
                     ?: queueLabel
                 val sourceId = displayedSong.playbackSourceId
 
-                // A context link is navigation, not another page stacked over
-                // Now Playing. Clear the current route before restoring it.
                 dismissPlayer()
                 navigator.clear()
 
@@ -3010,27 +2882,7 @@ private fun BitChordApp(
                             ),
                         )
                     }
-                    // Handled inside NowPlayingScreen by opening its queue.
                     PlaybackSourceType.QUEUE -> Unit
-                }
-            },
-            lyrics = lyrics,
-            lyricsSource = lyricsSource,
-            lyricsProviderStates = lyricsProviderStates,
-            onSelectLyricsProvider = viewModel::selectLyricsProvider,
-            lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
-            lyricsOffsetOpen = showLyricsOffset,
-            onDismissLyricsOffset = { showLyricsOffset = false },
-            onListenTogether = {
-                // The player is a sheet over the page, so it has to come down
-                // for the page to be read at all.
-                dismissPlayer()
-                navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-            },
-            onClearQueue = {
-                // Keep what's playing and context/autoplay; drop user-queued tracks.
-                controller?.let { c ->
-                    scope.launch { c.clearUserQueueWithUndo() }
                 }
             },
         )
@@ -3383,7 +3235,29 @@ private fun BitChordApp(
                                     onConfirmBitPerfect = { confirmBitPerfect = it },
                                     contentPadding = listPadding,
                                 )
-                            } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
+                            } else if (pageRoute == AppRoute.Settings) {
+                                SpotifySettingsScreen(
+                                    signedIn = signedIn,
+                                    accountName = account?.name,
+                                    accountEmail = account?.email,
+                                    avatarUrl = account?.thumbnailUrl,
+                                    onBack = { navigator.pop() },
+                                    onSignInOrOut = {
+                                        if (signedIn) {
+                                            viewModel.signOut()
+                                        } else {
+                                            navigator.clear()
+                                            webSession = WebSessionMode.SIGN_IN
+                                        }
+                                    },
+                                    onOpenSection = { navigator.push(AppRoute.SettingsSection(it)) },
+                                    onOpenEqualizer = { navigator.push(AppRoute.Equalizer) },
+                                    contentPadding = PaddingValues(
+                                        top = 0.dp,
+                                        bottom = spotifyListPadding.calculateBottomPadding(),
+                                    ),
+                                )
+                            } else if (pageRoute is AppRoute.SettingsSection) {
                                 // The main page and every category's page are the
                                 // one screen, each showing its own share of the rows.
                                 SettingsScreen(
@@ -3666,19 +3540,29 @@ private fun BitChordApp(
                                     },
                                 )
                             } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
-                                TAB_HOME -> HomeScreen(
+                                TAB_HOME -> SpotifyHomeScreen(
                                     state = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState,
                                     listState = homeListState,
+                                    chips = homeChips,
+                                    selectedChip = selectedHomeChip,
+                                    onChipSelect = { chip ->
+                                        viewModel.selectHomeChip(chip)
+                                        scope.launch { homeListState.scrollToItem(0) }
+                                    },
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
-                                    title = null,
-                                    signedIn = signedIn,
-                                    onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                    accountName = account?.name,
+                                    avatarUrl = account?.thumbnailUrl,
+                                    refreshing = MainViewModel.Feed.HOME in refreshing,
+                                    pullState = homePull,
+                                    onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
+                                    onRetry = {
+                                        selectedHomeChip?.let(viewModel::selectHomeChip) ?: viewModel.loadHome()
+                                    },
+                                    onAvatarClick = { showSpotifyDrawer = true },
+                                    onOpenRadio = { selectedTab = TAB_RADIO },
                                     onItemClick = { item, shelfTitle ->
                                         val song = shelfSong(item)
-                                        // Hoisted because ShelfItem lives in :shared, and
-                                        // Kotlin will not smart-cast a public nullable
-                                        // property declared in another module.
                                         val browseId = item.browseId
                                         when {
                                             song != null -> playRadio(
@@ -3694,50 +3578,11 @@ private fun BitChordApp(
                                         }
                                     },
                                     onItemLongPress = onShelfLongPress,
-                                    onRetry = {
-                                        selectedHomeChip?.let(viewModel::selectHomeChip) ?: viewModel.loadHome()
-                                    },
-                                    refreshing = MainViewModel.Feed.HOME in refreshing,
-                                    onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
-                                    pullState = homePull,
-                                    contentPadding = spotifyListPadding,
                                     onLoadMore = if (selectedHomeChip != null) viewModel::loadMoreHomeChip else viewModel::loadMoreHome,
                                     loadingMore = if (selectedHomeChip != null) homeChipLoadingMore else homeLoadingMore,
-                                    chips = homeChips,
-                                    selectedChip = selectedHomeChip,
-                                    onChipSelect = if (hideHomeChips) null else { chip ->
-                                        viewModel.selectHomeChip(chip)
-                                        scope.launch { homeListState.scrollToItem(0) }
-                                    },
-                                    recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
-                                    topPicks = topPicks,
-                                    topPicksLoading = topPicksLoading,
-                                    listenerName = account?.name,
-                                    onTopPickClick = openTopPick.takeUnless { hideTopPicks },
-                                    onMoodClick = playMood.takeUnless { hideHomeMoods },
-                                    onMoodsShowAll = { navigator.push(AppRoute.Moods) },
-                                    artworkMotion = artworkMotion,
-                                    replayYear = replayYearBadge,
-                                    homeLayout = homeLayout,
-                                    accountAvatarUrl = account?.thumbnailUrl,
-                                    accountName = account?.name,
-                                    onAvatarClick = openSpotifyAccount,
-                                    onOpenRadio = { selectedTab = TAB_RADIO },
-                                    onOpenHistory = { navigator.push(AppRoute.History) },
-                                    onOpenSettings = { navigator.push(AppRoute.Settings) },
-                                    onTopPickLongPress = { pick ->
-                                        pick.browseId?.let { browseId ->
-                                            onShelfLongPress(
-                                                ShelfItem(
-                                                    title = pick.title,
-                                                    subtitle = pick.artistName.orEmpty(),
-                                                    thumbnailUrl = pick.images.firstOrNull(),
-                                                    videoId = null,
-                                                    browseId = browseId,
-                                                ),
-                                            )
-                                        }
-                                    },
+                                    contentPadding = spotifyListPadding,
+                                    signedIn = signedIn,
+                                    onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 )
                                 TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                     MoodGenrePlaylistsScreen(
@@ -3782,108 +3627,17 @@ private fun BitChordApp(
                                     pullState = explorePull,
                                     contentPadding = listPadding,
                                 )
-                                TAB_SEARCH -> SearchScreen(
+                                TAB_SEARCH -> SpotifySearchScreen(
                                     query = query,
                                     onQueryChange = viewModel::onQueryChange,
+                                    onSubmit = viewModel::submitSearch,
                                     filter = filter,
-                                    currentSong = player.song,
-                                    isPlaying = player.isPlaying,
                                     onFilterChange = viewModel::onFilterChange,
                                     results = results,
-                                    loadingMore = searchLoadingMore,
-                                    onLoadMore = viewModel::loadMoreSearchResults,
-                                    listState = searchListState,
-                                    scrollResetTrigger = searchScrollReset,
-                                    focusRequested = searchFocusRequested,
-                                    onFocusHandled = { searchFocusRequested = false },
-                                    // Search hits are alternatives to each other, not a running
-                                    // order — play the one tapped and build a station from it.
-                                    onSongClick = { songs, index ->
-                                        songs.getOrNull(index)?.let { song ->
-                                            viewModel.recordEntity(SearchHistoryEntity(
-                                                id = song.videoId,
-                                                title = song.title,
-                                                subtitle = song.artist.ifEmpty { "" },
-                                                artworkUrl = song.thumbnailUrl,
-                                                entityType = EntityType.TRACK,
-                                            ))
-                                            playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                                        }
-                                    },
-                                    onSongLongPress = openSongMenu,
-                                    onSongSwipe = onSongSwipe,
-                                    onTopResultPlay = { song ->
-                                        viewModel.recordEntity(SearchHistoryEntity(
-                                            id = song.videoId,
-                                            title = song.title,
-                                            subtitle = song.artist.ifEmpty { "" },
-                                            artworkUrl = song.thumbnailUrl,
-                                            entityType = EntityType.TRACK,
-                                        ))
-                                        playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                                    },
-                                    onTopResultPlaylist = { song ->
-                                        viewModel.recordEntity(SearchHistoryEntity(
-                                            id = song.videoId,
-                                            title = song.title,
-                                            subtitle = song.artist.ifEmpty { "" },
-                                            artworkUrl = song.thumbnailUrl,
-                                            entityType = EntityType.TRACK,
-                                        ))
-                                        viewModel.loadPlaylists()
-                                        playlistTarget = song
-                                    },
-                                    onBrowseClick = { item ->
-                                        viewModel.recordEntity(SearchHistoryEntity(
-                                            id = item.browseId ?: "",
-                                            title = item.title,
-                                            subtitle = item.subtitle.ifBlank { "" },
-                                            artworkUrl = item.thumbnailUrl,
-                                            entityType = when (item.type) {
-                                                BrowseType.ALBUM -> EntityType.ALBUM
-                                                BrowseType.ARTIST -> EntityType.ARTIST
-                                                BrowseType.PLAYLIST -> EntityType.PLAYLIST
-                                                BrowseType.OTHER -> EntityType.OTHER
-                                            },
-                                        ))
-                                        viewModel.openDetail(
-                                            browseId = item.browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                            type = item.type,
-                                        )
-                                    },
-                                    onBrowseLongPress = { item ->
-                                        // A search row does say what it is, so its own type is
-                                        // better than what the browse id can be read to mean.
-                                        if (item.type != BrowseType.ARTIST) {
-                                            openBrowseMenu(
-                                                BrowseTarget(
-                                                    browseId = item.browseId,
-                                                    title = item.title,
-                                                    subtitle = item.subtitle,
-                                                    thumbnailUrl = item.thumbnailUrl,
-                                                    type = item.type,
-                                                    downloadId = downloadIdFor(item.browseId),
-                                                ),
-                                            )
-                                        }
-                                    },
                                     history = searchHistory,
-                                    suggestions = searchSuggestions,
-                                    typeaheadResults = viewModel.typeaheadResults.collectAsStateWithLifecycle().value,
-                                    onSubmit = viewModel::submitSearch,
-                                    // Suggestions land in search history via searchFor → recordSearch.
-                                    // History items (onHistoryClick) navigate/play without re-logging.
-                                    onSuggestionClick = viewModel::searchFor,
                                     onHistoryClick = { entity ->
-                                        // Tap a history entity: navigate to it or play it directly.
-                                        // Do NOT recordEntity here — tapping an existing history item
-                                        // must not update its timestamp and push it to the top.
                                         when (entity.entityType) {
                                             EntityType.TRACK -> {
-                                                // Play the track by its video id
                                                 playRadio(
                                                     com.music.bitchord.data.model.Song(
                                                         videoId = entity.id,
@@ -3906,112 +3660,45 @@ private fun BitChordApp(
                                     },
                                     onHistoryRemove = viewModel::removeSearch,
                                     onHistoryClear = viewModel::clearSearchHistory,
-                                    onTypeaheadLongPress = openSongMenu,
-                                    contentPadding = listPadding,
-                                    // Snug under the bar rather than a page's breathing
-                                    // gap below it: the field is in the bar (see the bar's
-                                    // accessory), so what comes next is the field's own
-                                    // suggestions and filters, and a gap reads as a break.
-                                    topPadding = spotifyTopPadding,
-                                    showField = true,
-                                    accountAvatarUrl = account?.thumbnailUrl,
-                                    accountName = account?.name,
-                                    onAvatarClick = openSpotifyAccount,
-                                    // The settings page's own two-state selector, so the
-                                    // app has one look for "pick one of these".
-                                    sourceSwitcher = {
-                                        SegmentedControl(
-                                            options = listOf(
-                                                stringResource(R.string.search_source_youtube),
-                                                stringResource(R.string.library),
-                                                stringResource(R.string.search_source_addons),
-                                            ),
-                                            selectedIndex = searchSource.ordinal,
-                                            onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
-                                        )
+                                    onSongClick = { song ->
+                                        viewModel.recordEntity(SearchHistoryEntity(
+                                            id = song.videoId,
+                                            title = song.title,
+                                            subtitle = song.artist.ifEmpty { "" },
+                                            artworkUrl = song.thumbnailUrl,
+                                            entityType = EntityType.TRACK,
+                                        ))
+                                        playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
                                     },
-                                    searchingLibrary = searchSource == SearchSource.LIBRARY,
-                                    libraryResults = libraryResults,
-                                    searchingAddons = searchSource == SearchSource.ADDONS,
-                                    addonResults = addonResults,
-                                    isBlocked = { song ->
-                                        val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
-                                        !SourceRegistry.permitsForPlayback(configId, addonCeiling)
-                                    },
-                                    onBlockedSongClick = { song -> blockedAddonSong = song },
-                                    addonHistory =viewModel.addonSearchHistory.collectAsStateWithLifecycle().value,
-                                    onAddonHistoryClick = { term ->
-                                        viewModel.onQueryChange(term)
-                                        viewModel.submitSearch()
-                                    },
-                                    onAddonHistoryRemove = viewModel::removeAddonSearch,
-                                    onAddonHistoryClear = viewModel::clearAddonSearchHistory,
-                                    // The same queue opening the Local Music folder and
-                                    // tapping the row there would give.
-                                    onLibrarySongClick = { songs, index ->
-                                        playFrom(
-                                            songs,
-                                            index,
-                                            if (searchSource == SearchSource.ADDONS) {
-                                                QueueSource(
-                                                    context.getString(R.string.search_source_addons),
-                                                    PlaybackSourceType.BROWSE,
-                                                    "addons:search",
-                                                )
-                                            } else {
-                                                QueueSource(
-                                                    context.getString(R.string.local_music),
-                                                    PlaybackSourceType.BROWSE,
-                                                    "local:all",
-                                                )
+                                    onSongMenu = openSongMenu,
+                                    onBrowseClick = { item ->
+                                        viewModel.recordEntity(SearchHistoryEntity(
+                                            id = item.browseId ?: "",
+                                            title = item.title,
+                                            subtitle = item.subtitle.ifBlank { "" },
+                                            artworkUrl = item.thumbnailUrl,
+                                            entityType = when (item.type) {
+                                                BrowseType.ALBUM -> EntityType.ALBUM
+                                                BrowseType.ARTIST -> EntityType.ARTIST
+                                                BrowseType.PLAYLIST -> EntityType.PLAYLIST
+                                                BrowseType.OTHER -> EntityType.OTHER
                                             },
+                                        ))
+                                        viewModel.openDetail(
+                                            browseId = item.browseId,
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                            type = item.type,
                                         )
                                     },
-                                    browseCategories = when (val exp = exploreState) {
-                                        is UiState.Success -> {
-                                            val cats = exp.data.flatMap { it.items }.distinctBy { it.browseId to it.params }
-                                            if (cats.isEmpty()) null else ({
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = com.music.bitchord.ui.components.PAGE_GUTTER, vertical = 14.dp),
-                                                ) {
-                                                    Text(
-                                                        text = "Browse all",
-                                                        style = MaterialTheme.typography.titleLarge.copy(
-                                                            fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
-                                                        ),
-                                                        color = MaterialTheme.colorScheme.onBackground,
-                                                        modifier = Modifier.padding(bottom = 12.dp),
-                                                    )
-                                                    cats.chunked(2).forEach { pair ->
-                                                        Row(
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .padding(bottom = 10.dp),
-                                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                        ) {
-                                                            pair.forEach { category ->
-                                                                com.music.bitchord.ui.screens.MoodGenreSleeve(
-                                                                    item = category,
-                                                                    modifier = Modifier
-                                                                        .weight(1f)
-                                                                        .height(102.dp)
-                                                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                                                                        .clickable {
-                                                                            selectedTab = TAB_EXPLORE
-                                                                            viewModel.openMoodGenre(category)
-                                                                        },
-                                                                )
-                                                            }
-                                                            if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                                        }
-                                                    }
-                                                }
-                                            })
-                                        }
-                                        else -> null
-                                    },
+                                    currentSong = player.song,
+                                    isPlaying = player.isPlaying,
+                                    accountName = account?.name,
+                                    avatarUrl = account?.thumbnailUrl,
+                                    onAvatarClick = { showSpotifyDrawer = true },
+                                    listState = searchListState,
+                                    contentPadding = spotifyListPadding,
                                 )
                                 TAB_RADIO -> MixesScreen(
                                     title = radioLabel,
@@ -4038,42 +3725,25 @@ private fun BitChordApp(
                                     pullState = mixesPull,
                                     contentPadding = listPadding,
                                 )
-                                else -> LibraryScreen(
-                                    signedIn = signedIn,
+                                else -> AuthenticSpotifyLibraryScreen(
                                     state = libraryState,
-                                    listState = libraryListState,
-                                    onShelfItemClick = onLibraryItemClick,
-                                    // Every shelf here has a menu behind it now — the account's
-                                    // own playlists get rename and delete on top of what a saved
-                                    // album or a Liked Music card gets. Holding an artist still
-                                    // does nothing; see [onBrowseLongPress].
-                                    onShelfItemLongPress = onBrowseLongPress,
-                                    onNewPlaylist = { creatingPlaylist = true },
-                                    onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
-                                    onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                    replay = {
-                                        LibraryReplayEntry(
-                                            cards = replayCards,
-                                            loading = replay.loading,
-                                            holder = account?.name.orEmpty(),
-                                            memberSince = replay.memberSince,
-                                            onOpenReplay = { page ->
-                                                replayLandingPage = page
-                                                navigator.push(AppRoute.Replay)
-                                            },
-                                        )
-                                    },
-                                    onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                    onRetry = viewModel::loadLibrary,
-                                    refreshing = MainViewModel.Feed.LIBRARY in refreshing,
-                                    onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
-                                    pullState = libraryPull,
-                                    contentPadding = spotifyListPadding,
                                     links = libraryLinks(),
                                     deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
-                                    accountAvatarUrl = account?.thumbnailUrl,
+                                    listState = libraryListState,
                                     accountName = account?.name,
-                                    onAvatarClick = openSpotifyAccount,
+                                    avatarUrl = account?.thumbnailUrl,
+                                    onAvatarClick = { showSpotifyDrawer = true },
+                                    onSearchClick = {
+                                        navigator.clear()
+                                        viewModel.closeMoodGenre()
+                                        selectedTab = TAB_SEARCH
+                                        viewModel.onQueryChange("")
+                                        searchFocusRequested = true
+                                    },
+                                    onCreatePlaylist = { creatingPlaylist = true },
+                                    onItemClick = onLibraryItemClick,
+                                    onItemLongPress = onBrowseLongPress,
+                                    contentPadding = spotifyListPadding,
                                 )
                             }
                         }
@@ -4143,8 +3813,9 @@ private fun BitChordApp(
                                 (header * fadeRamp)).coerceIn(0f, 1f)
                         }
                     }
-                    val spotifyRootTab = route == null && detail == null && selectedMoodGenre == null &&
-                        (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH || selectedTab == TAB_LIBRARY)
+                    val spotifyRootTab = (route == null && detail == null && selectedMoodGenre == null &&
+                        (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH || selectedTab == TAB_LIBRARY)) ||
+                        (route == AppRoute.Settings && detail == null)
                     if (!spotifyRootTab) {
                     if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
                         BottomFadeScrim(
@@ -4556,55 +4227,9 @@ private fun BitChordApp(
                     }
 
                     val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                    if (glassActive) Column(
+                    Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                            .fillMaxWidth()
-                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                    ) {
-                        QueueActionNoticeHost(queueNotice)
-                        // Liquid glass replaces the two stacked bars with the single
-                        // component they are stacked to imitate: the now playing
-                        // controls dock into the tab bar rather than riding above it,
-                        // and the pair folds together on scroll. See [GlassNavBar].
-                        GlassNavBar(
-                            tabs = tabs,
-                            selectedIndex = selectedTab,
-                            onTabSelected = onTabSelected,
-                            scrollConnection = navBarScroll,
-                            song = player.song,
-                            isPlaying = player.isPlaying,
-                            isLoading = playPauseBusy,
-                            animationsActive = !showNowPlaying,
-                            onPlayPause = {
-                                togglePlayPause()
-                            },
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
-                            },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier.fillMaxWidth(),
-                            onActiveTabTap = onActiveTabTap,
-                            autoMixArtwork = miniArtwork,
-                        )
-                    } else Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            // Capped and centred rather than run to the page's edges
-                            // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                            // rather than on each bar so the two are held to the same
-                            // width and keep the shared left and right edge they have
-                            // on a phone. Before fillMaxWidth, so the fill has
-                            // already been bounded by the time it is applied.
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                             .fillMaxWidth()
                             .onSizeChanged { floatingBarsHeight.intValue = it.height },
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -4612,48 +4237,89 @@ private fun BitChordApp(
                         QueueActionNoticeHost(queueNotice)
                         player.song?.let { song ->
                             val miniLiked = likeStatusOf(song) == LikeStatus.LIKE
-                            MiniPlayer(
+                            SpotifyMiniPlayer(
                                 song = song,
                                 isPlaying = player.isPlaying,
                                 isLoading = playPauseBusy,
-                                animationsActive = !showNowPlaying,
-                                hazeState = hazeState,
-                                onPlayPause = {
-                                    togglePlayPause()
+                                isLiked = miniLiked,
+                                progress = {
+                                    val dur = player.durationMs
+                                    if (dur > 0L) (player.position.positionMs.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
                                 },
+                                onPlayPause = { togglePlayPause() },
                                 onNext = { controller?.seekToNextMediaItem() },
                                 onPrevious = { controller?.seekToPrevious() },
+                                onToggleLike = { toggleLikeOf(song) },
                                 onExpand = if (reducePlayerMotion) {
                                     { showNowPlaying = true }
                                 } else {
                                     playerSheetMotion::open
                                 },
-                                controlsLocked = controlsLocked,
-                                onBlockedControl = showHostOnlyNotice,
-                                dock = activeDock,
-                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                                progress = {
-                                    val dur = player.durationMs
-                                    if (dur > 0L) (player.position.positionMs.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
-                                },
-                                isLiked = miniLiked,
-                                onToggleLike = { toggleLikeOf(song) },
                                 modifier = Modifier.fillMaxWidth(),
-                                autoMixArtwork = miniArtwork,
                             )
                             Spacer(Modifier.height(4.dp))
                         }
-                        FloatingBottomBar(
-                            tabs = tabs,
-                            selectedIndex = selectedTab,
-                            hazeState = hazeState,
-                            onTabSelected = onTabSelected,
+                        SpotifyBottomNavBar(
+                            selectedTab = selectedTab,
+                            homeTabIndex = TAB_HOME,
+                            searchTabIndex = TAB_SEARCH,
+                            libraryTabIndex = TAB_LIBRARY,
+                            onSelectTab = onTabSelected,
                             onActiveTabTap = onActiveTabTap,
+                            onOpenCreate = { showSpotifyCreate = true },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
 
             }
+        }
+
+        SpotifyProfileDrawer(
+            visible = showSpotifyDrawer,
+            accountName = account?.name,
+            accountEmail = account?.email,
+            avatarUrl = account?.thumbnailUrl,
+            signedIn = signedIn,
+            onDismiss = { showSpotifyDrawer = false },
+            onOpenAccountOrSignIn = {
+                if (signedIn) {
+                    viewModel.loadChannels()
+                    showAccountSelector = true
+                } else {
+                    webSession = WebSessionMode.SIGN_IN
+                }
+            },
+            onOpenHistory = { navigator.push(AppRoute.History) },
+            onOpenReplay = {
+                replayLandingPage = ReplayStoryPage.INTRO
+                navigator.push(AppRoute.Replay)
+            },
+            onOpenDownloads = { navigator.push(AppRoute.Downloads) },
+            onOpenSettings = { navigator.push(AppRoute.Settings) },
+        )
+
+        if (showSpotifyCreate) {
+            SpotifyCreateSheet(
+                onDismiss = { showSpotifyCreate = false },
+                onCreatePlaylist = { creatingPlaylist = true },
+                onOpenRadio = {
+                    navigator.clear()
+                    viewModel.closeMoodGenre()
+                    selectedTab = TAB_RADIO
+                },
+                onOpenLocalMusic = {
+                    onLibraryItemClick(
+                        ShelfItem(
+                            title = "Local Music",
+                            subtitle = "",
+                            thumbnailUrl = null,
+                            videoId = null,
+                            browseId = "local:all",
+                        ),
+                    )
+                },
+            )
         }
 
         val playerRaised = showNowPlaying && playerSong != null
